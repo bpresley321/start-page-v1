@@ -91,7 +91,7 @@ Column 4, between Calendar and Sports. Men's road racing from Wikipedia (free, n
 The third tab, **Rides**, holds Frenwind: it ranks routes by how kind the wind is on each day and at each start time.
 - `frenwind/index.html` is the whole page (its own styles and script). The start page loads it in a frame the first time you open the tab, so Home and Monitoring are untouched. It also works on its own at `/frenwind/`.
 - `api/rides.js` is one function for everything Frenwind needs from the server (the free plan allows 12 functions, so Strava sign-in will be added here as more actions, not as new files). `?action=wind&city=Fort Worth, TX` returns 7 days of hourly wind, sunrise and sunset from Open-Meteo.
-- Routes for now: made-up samples, and any GPX file you add (read in the browser, never uploaded). Strava ride history is the next step.
+- Routes: made-up samples, and your Strava ride history (GPX upload was removed for now).
 - The city is remembered in that browser. No ride data is stored on the server.
 
 ### Strava (Rides tab)
