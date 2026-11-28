@@ -86,3 +86,10 @@ Settings → Header photo → **Unsplash photo of the day**, with your own searc
 
 ## Cycling card
 Column 4, between Calendar and Sports. Men's road racing from Wikipedia (free, no key): the season pages "<year> UCI World Tour" (dates + podium) and "<year> UCI ProSeries" (dates + winner) for the next 4 races, and each finished race's own page for its final standings (top 10 on most pages; up to 30 read when listed), from which riders marked (USA) are shown. Served by `/api/sports?cycling=1` (lib/cycling.js), cached 3 hours. ProCyclingStats-based Apify scrapers were tried and are blocked (HTTP 403), so they are not used.
+
+## Rides tab (Frenwind)
+The third tab, **Rides**, holds Frenwind: it ranks routes by how kind the wind is on each day and at each start time.
+- `frenwind/index.html` is the whole page (its own styles and script). The start page loads it in a frame the first time you open the tab, so Home and Monitoring are untouched. It also works on its own at `/frenwind/`.
+- `api/rides.js` is one function for everything Frenwind needs from the server (the free plan allows 12 functions, so Strava sign-in will be added here as more actions, not as new files). `?action=wind&city=Fort Worth, TX` returns 7 days of hourly wind, sunrise and sunset from Open-Meteo.
+- Routes for now: made-up samples, and any GPX file you add (read in the browser, never uploaded). Strava ride history is the next step.
+- The city is remembered in that browser. No ride data is stored on the server.
