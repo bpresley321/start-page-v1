@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frenwind</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='28' fill='%2310302B'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M24 60 A36 36 0 0 1 96 60' stroke='%23FF7A50' stroke-width='9'/%3E%3Cpath d='M24 60 A36 36 0 0 0 96 60' stroke='%235FD3BC' stroke-width='9'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#ffffff; --text:#1c2321; --muted:#68726e; --line:#e3dfd6;
+  --accent:#1f6f5c; --accent-soft:#dcefe9;
+  --tail:#2a9d8f; --cross:#a3adb5; --head:#e4572e;
+  --trail:#2e7d32; --lane:#3b82c4; --quiet:#d4bf5e; --busy:#9159bd; --unk:var(--cross);
+}
+@media (prefers-color-scheme: dark){
+  .wm .fren{color:#5fd3bc}
+  :root{ --bg:#12171a; --card:#1b2226; --text:#eef2f0; --muted:#97a49f; --line:#2c373c;
+    --accent:#5fcfb4; --accent-soft:#1d3a34; --tail:#3fc1b0; --cross:#6f7b84; --head:#ff7a50;
+    --trail:#4caf50; --lane:#5aa0e0; --quiet:#e0cc6e; --busy:#b07ad6; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 12px}
+.banner{background:var(--accent-soft);color:var(--text);border-radius:10px;padding:8px 10px;font-size:12.5px;margin-bottom:14px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px}
+.scroller{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.scroller::-webkit-scrollbar{display:none}
+.day{flex:0 0 auto;min-width:62px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:7px 8px;text-align:center;color:var(--text);font:inherit;cursor:pointer}
+.day b{display:block;font-size:13px}
+.day span{display:block;font-size:11.5px;color:var(--muted)}
+.day .ar{display:inline-block;font-size:15px;line-height:1;margin-top:3px;color:var(--text)}
+.day[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.hours{display:flex;gap:2px;overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 6px;scrollbar-width:none}
+.hr{flex:1 0 44px;text-align:center;font-size:11.5px;color:var(--muted)}
+.hr .ar{display:block;font-size:17px;line-height:1.2;color:var(--text)}
+.hr b{display:block;color:var(--text);font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--card);border:1.5px solid var(--line);color:var(--text);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.switch{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.switch input{width:18px;height:18px;accent-color:var(--accent)}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);margin:16px 0 8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:5px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.card.top{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.card header{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
+.card h3{margin:3px 0 0;font-size:16.5px;letter-spacing:-.01em}
+.tag{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:6px;background:var(--line);color:var(--muted)}
+.tag.mine{background:var(--accent-soft);color:var(--accent)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.wm{font-family:ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;font-weight:700;font-size:34px;line-height:1;letter-spacing:-.02em}
+.wm .fren{color:#2a9d8f}
+.brand .sub{margin:4px 0 0}
+.loc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:0 0 6px}
+.loc input{flex:1 1 150px;min-width:0;font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text)}
+.loc button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer}
+.tag.pick{background:var(--accent);color:#fff;margin-left:4px}
+.score{flex:0 0 auto;text-align:center;min-width:54px;border-radius:12px;padding:5px 8px;font-size:21px;font-weight:700;line-height:1.1}
+.score small{display:block;font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.04em}
+.body{display:flex;gap:12px;margin-top:10px}
+.map{flex:0 0 104px;height:104px;background:var(--bg);border-radius:12px}
+.map svg{width:100%;height:100%;display:block}
+.info{flex:1;min-width:0}
+.meta{font-size:12px;color:var(--muted)}
+.start{margin-top:4px;font-size:14.5px}
+.why{font-size:13px;margin-top:2px}
+.x{font-size:12px;color:var(--muted);margin-top:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:6px}
+.panel .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.btn{display:inline-block;background:var(--accent);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.pace{font-size:13px;margin-top:10px;display:flex;align-items:center;gap:6px}
+.pace input{width:62px;font:inherit;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+.up{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 0;border-top:1px dashed var(--line);margin-top:6px}
+.up button{background:none;border:1.5px solid var(--line);color:var(--text);border-radius:8px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
+.err{color:var(--head);font-size:12.5px;margin-top:6px}
+svg.elev{width:100%;height:auto;display:block;margin-top:4px}
+.tag.gpx{background:var(--accent-soft);color:var(--accent)}
+.rd{font-size:12px;margin-top:6px;color:var(--muted)}
+.rd b{color:var(--text)}
+.prof-t{font-size:11px;font-weight:600;color:var(--muted);margin-top:8px}
+.prof{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:3px;gap:1px}
+.prof i{flex:1}
+.prof-l{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:2px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.wk{border:1.5px solid transparent;border-radius:8px;padding:4px 0;text-align:center;font-size:10.5px;color:var(--text);cursor:pointer;background:transparent;font-family:inherit}
+.wk b{display:block;font-size:12.5px;margin-top:1px}
+.wk.sel{border-color:var(--text)}
+.wk.na{opacity:.35;cursor:default}
+.detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px}
+.detail p{margin:0 0 6px;font-size:12.5px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:64px}
+.bar{flex:1;border:0;border-radius:4px 4px 0 0;background:var(--cross);padding:0;cursor:pointer;position:relative;min-width:0}
+.bar.best{background:var(--tail)}
+.bar.cur{outline:2px solid var(--text);outline-offset:1px}
+.bar.dark{background:var(--line);cursor:default}
+.barl{display:flex;gap:3px;margin-top:3px}
+.barl span{flex:1;text-align:center;font-size:9.5px;color:var(--muted);min-width:0}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+details.about{margin-top:18px;font-size:13px;color:var(--muted)}
+details.about summary{cursor:pointer;color:var(--text);font-weight:600}
+details.about li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 120 120" width="48" height="48" role="img" aria-label="Frenwind">
+      <rect width="120" height="120" rx="28" fill="#10302B"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M24 60 A36 36 0 0 1 96 60" stroke="#FF7A50" stroke-width="7"/>
+        <path d="M24 60 A36 36 0 0 0 96 60" stroke="#5FD3BC" stroke-width="7"/>
+        <path d="M60 60 L96 60 M60 60 L78 91 M60 60 L42 91 M60 60 L24 60 M60 60 L42 29 M60 60 L78 29" stroke="#FFF8EC" stroke-width="2.6" opacity="0.6"/>
+      </g>
+      <circle cx="60" cy="60" r="5" fill="#FFF8EC"/>
+    </svg>
+    <div>
+      <div class="wm"><span class="fren">fren</span>wind</div>
+      <div class="sub">Make the wind your friend.</div>
+    </div>
+  </div>
+  <div class="banner" id="status" role="status">Loading the wind forecast…</div>
+  <div class="loc"><label for="city">Where do you ride?</label><input id="city" type="text" autocomplete="off" placeholder="City, ST"><button id="cityGo" type="button">Update</button></div>
+
+  <div class="panel" id="stravaPanel">
+    <div class="up" style="border:0;padding:0"><span id="stravaMsg">Use your own Strava ride history: your usual routes, ranked by the wind.</span>
+    <a class="btn" id="stravaBtn" href="/api/rides?action=strava-login" target="_top">Connect Strava</a></div>
+    <div class="err" id="stravaErr"></div>
+  </div>
+
+  <div class="panel">
+    <label class="btn">Add GPX files<input class="vh" type="file" id="gpxfile" accept=".gpx,application/gpx+xml,text/xml,application/xml" multiple></label>
+    <p class="hint">Or drop files on this page. In Strava or Ride with GPS, export a route or ride as GPX. The file is read in your browser and goes nowhere. </p>
+    <div class="pace"><label for="pace">Your flat-road pace</label><input type="number" id="pace" value="15" min="6" max="28" step="0.5"><span>mph</span></div>
+    <div id="uploads"></div>
+    <div class="err" id="uperr"></div>
+  </div>
+
+  <div class="label">Day</div>
+  <div class="scroller" id="days"></div>
+
+  <div class="label" id="hrlabel">Wind by hour</div>
+  <div class="hours" id="hours"></div>
+
+  <div class="label">Start</div>
+  <div class="chips" data-group="win">
+    <button class="chip" data-val="any" aria-pressed="true">Anytime</button>
+    <button class="chip" data-val="morning" aria-pressed="false">Morning</button>
+    <button class="chip" data-val="afternoon" aria-pressed="false">Afternoon</button>
+  </div>
+
+  <div class="label">Length</div>
+  <div class="chips" data-group="len">
+    <button class="chip" data-val="any" aria-pressed="true">Any</button>
+    <button class="chip" data-val="short" aria-pressed="false">Under 25 mi</button>
+    <button class="chip" data-val="mid" aria-pressed="false">25–50 mi</button>
+    <button class="chip" data-val="long" aria-pressed="false">50+ mi</button>
+  </div>
+
+  <div class="label">Routes from</div>
+  <div class="chips" data-group="src">
+    <button class="chip" data-val="all" aria-pressed="true">Everything</button>
+    <button class="chip" data-val="sample" aria-pressed="false">Samples</button>
+    <button class="chip" data-val="strava" aria-pressed="false">My Strava rides</button>
+    <button class="chip" data-val="gpx" aria-pressed="false">My uploads</button>
+  </div>
+
+  <div class="label">Roads</div>
+  <div class="chips" data-group="roads">
+    <button class="chip" data-val="any" aria-pressed="true">Any</button>
+    <button class="chip" data-val="comfy" aria-pressed="false">Comfortable only (70+)</button>
+  </div>
+
+  <div class="label">Map colors</div>
+  <div class="chips" data-group="view">
+    <button class="chip" data-val="wind" aria-pressed="true">Wind</button>
+    <button class="chip" data-val="road" aria-pressed="false">Road type</button>
+  </div>
+
+  <div class="row">
+    <label class="switch"><input type="checkbox" id="gravel" checked> Include routes with gravel</label>
+  </div>
+  <div class="row">
+    <label class="switch"><input type="checkbox" id="traffic"> Rank down busy roads at busy times</label>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div id="list"></div>
+
+  <details class="about">
+    <summary>About this page</summary>
+    <ul>
+      <li>Wind is Open-Meteo's hourly forecast at about 10 m up. At bike height, and in trees or town, you'll feel somewhat less.</li>
+      <li>The score is 0–100. It comes from how much longer the ride takes than in calm air, with headwinds hurting more than tailwinds help, plus a small penalty for a headwind late in the ride. Hills are counted in the baseline, so the score is about wind only.</li>
+      <li>Rides start after sunrise and finish at least 15 minutes before sunset.</li>
+      <li>Sample routes are made up. Uploaded GPX routes use their real shape and elevation, but road type and surface are unknown for them. Speed on hills is a rough effort model.</li>
+      <li>Comfort (samples only for now) is 0–100 from the share of trails (100), quiet streets (85), bike lanes (65) and busy roads (20). "Rank down busy roads" subtracts points for busy-road exposure, scaled by a rough time-of-day guess.</li>
+      <li>Tap a card to see every start time. Tap a bar to preview it.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+const MI = 1.609344;
+const WIN = {any:[6,17], morning:[6,11], afternoon:[11.5,17]};
+let FC=null;                    // live forecast from /api/rides?action=wind, or null (then sample wind is used)
+function sunsetFor(day){ const d=FC&&FC.days[day]; return d?d.sunset-.25:16.4; }   // finish 15 minutes before sunset
+function sunriseFor(day){ const d=FC&&FC.days[day]; return d?d.sunrise:7.2; }
+
+/* ---------- sample routes (km, local x=east y=north) ---------- */
+function oab(p, off){ return p.concat(p.slice(0,-1).reverse().map(([x,y])=>[x+off,y])); }
+const ROUTES = [
+  {id:1,name:'Lakeshore Out & Back',src:'sample',surface:'Paved',elev:410,rt:[[.45,'trail'],[.5,'quiet'],[.55,'quiet'],[1,'trail']],pace:15.4,
+    pts:oab([[0,0],[1,5],[0,10],[2,15],[1,20],[2,25]],.5)},
+  {id:2,name:'Prairie Path Loop',src:'sample',surface:'Paved',elev:520,rt:[[.7,'trail'],[.85,'quiet'],[1,'lane']],pace:15.1,
+    pts:[[0,0],[14,0],[14,10],[8,12],[0,10],[0,0]]},
+  {id:3,name:'Lunch Spin',src:'sample',surface:'Paved',elev:230,rt:[[.3,'quiet'],[.55,'busy'],[.8,'lane'],[1,'quiet']],pace:14.6,
+    pts:[[0,0],[6,0],[6,5],[0,5],[0,0]]},
+  {id:4,name:'River Valley 52',src:'sample',surface:'Paved',elev:1640,rt:[[.15,'quiet'],[.3,'lane'],[.4,'busy'],[.7,'quiet'],[.85,'trail'],[1,'quiet']],pace:14.8,
+    pts:[[0,0],[10,-3],[22,0],[26,10],[20,20],[8,22],[-2,14],[0,0]]},
+  {id:5,name:'Rolling Hills Loop',src:'sample',surface:'Paved',elev:2150,rt:[[.2,'quiet'],[.5,'lane'],[.6,'busy'],[.9,'quiet'],[1,'busy']],pace:13.4,
+    pts:[[0,0],[8,6],[18,4],[24,12],[16,18],[6,16],[0,8],[0,0]]},
+  {id:6,name:'Quiet Backroads 40',src:'sample',surface:'Paved',elev:1120,rt:[[.5,'quiet'],[.55,'busy'],[1,'quiet']],pace:14.5,
+    pts:[[0,0],[0,8],[10,12],[18,8],[18,0],[10,-4],[0,0]]},
+  {id:7,name:'Big Wind Gravel Grind',src:'sample',surface:'Gravel',elev:2900,rt:[[.6,'trail'],[.9,'quiet'],[1,'trail']],pace:11.2,
+    pts:[[0,0],[20,5],[35,0],[40,15],[30,28],[12,30],[-4,18],[0,0]]}
+];
+function prep(r){
+  const segs=[]; let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9, len=0;
+  for(let i=0;i<r.pts.length-1;i++){
+    const [x0,y0]=r.pts[i],[x1,y1]=r.pts[i+1];
+    const L=Math.hypot(x1-x0,y1-y0), n=Math.max(1,Math.round(L/.5));
+    const b=(Math.atan2(x1-x0,y1-y0)*180/Math.PI+360)%360;
+    for(let k=0;k<n;k++){
+      const a=k/n,c=(k+1)/n;
+      segs.push({x0:x0+(x1-x0)*a,y0:y0+(y1-y0)*a,x1:x0+(x1-x0)*c,y1:y0+(y1-y0)*c,len:L/n,b});
+    }
+    len+=L;
+  }
+  r.pts.forEach(([x,y])=>{minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y)});
+  r.segs=segs; r.km=len; r.mi=len/MI; r.bb={minx,maxx,miny,maxy};
+  // Road mix per segment (sample data; real version derives it from OpenStreetMap tags)
+  const CW={trail:100,quiet:85,lane:65,busy:20}, EX={trail:0,quiet:.12,lane:.35,busy:1};
+  let acc=0; const sh={trail:0,quiet:0,lane:0,busy:0};
+  segs.forEach(sg=>{ const f=(acc+sg.len/2)/len; const t=(r.rt.find(([e])=>f<=e)||r.rt[r.rt.length-1])[1]; sg.t=t; sh[t]+=sg.len/len; acc+=sg.len; });
+  r.gravel=({2:.25,6:.1,7:.7})[r.id]||0;   // sample gravel share; real data from OSM surface tags
+  r.share=sh;
+  r.comfort=Math.round(Object.keys(sh).reduce((a,k)=>a+sh[k]*CW[k],0));
+  r.traffic=Object.keys(sh).reduce((a,k)=>a+sh[k]*EX[k],0);
+}
+ROUTES.forEach(prep);
+
+/* ---------- sample forecast (replace with a weather API later) ---------- */
+const BASE=[{d:200,s:11},{d:225,s:15},{d:250,s:10},{d:300,s:18},{d:330,s:22},{d:355,s:9},{d:20,s:7}];   // fallback if the live forecast can't load
+function fallbackWind(day,t){
+  const b=BASE[day%7], h=Math.min(Math.max(t,0),23.99);
+  const diur=.75+.45*Math.max(0,Math.sin(Math.PI*(h-6)/14));
+  return {s:b.s*diur, d:(b.d+25*Math.sin((h-12)/24*2*Math.PI)+360)%360};
+}
+// wind at local hour t on day index `day`: {s: mph, d: degrees it blows FROM}
+function windAt(day,t){
+  const D=FC&&FC.days[day];
+  if(!D) return fallbackWind(day,t);
+  const x=Math.min(Math.max(t,0),23.999), i=Math.floor(x), f=x-i, a=D.h[i], b=D.h[Math.min(23,i+1)];
+  const rad=Math.PI/180;
+  const vx=Math.sin(a.d*rad)+(Math.sin(b.d*rad)-Math.sin(a.d*rad))*f, vy=Math.cos(a.d*rad)+(Math.cos(b.d*rad)-Math.cos(a.d*rad))*f;
+  return {s:a.s+(b.s-a.s)*f, d:(Math.atan2(vx,vy)/rad+360)%360};
+}
+const DNAMES=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function makeDays(){
+  const n=FC?FC.days.length:7;
+  return [...Array(n)].map((_,i)=>{
+    let d;
+    if(FC){ const [y,m,dd]=FC.days[i].date.split('-').map(Number); d=new Date(y,m-1,dd,12); }
+    else { d=new Date(); d.setDate(d.getDate()+i); }
+    return {name:i===0?'Today':DNAMES[d.getDay()],num:d.getDate(),wk:d.getDay()>=1&&d.getDay()<=5};
+  });
+}
+let days=makeDays();
+const CARD=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const dirName=d=>CARD[Math.round(d/22.5)%16];
+
+/* ---------- placeholder traffic: road exposure x time of day ---------- */
+function trafficFactor(day,h){
+  if(days[day].wk){ if((h>=7&&h<9.5)||(h>=16&&h<18)) return 1; if(h>=9.5&&h<16) return .5; return .35; }
+  return (h>=10&&h<15)?.5:.3;
+}
+
+/* ---------- scoring ---------- */
+const state={day:0,len:'any',src:'all',win:'any',traffic:false,gravel:true,gpxPace:15,view:'wind',roads:'any',open:null,pick:null};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+
+function speedFor(p,comp,g){          // constant-effort speed: 30% rolling, 70% air drag at calm, plus gravity on grades (g in %)
+  g=g||0;
+  const a=.3/p, b=.7/(p*p*p), kg=.62*g/p, T=1+.08*Math.max(0,g);   // riders push a bit harder on climbs
+  const f=v=>(a+kg)*v+b*v*(v+comp)*Math.abs(v+comp);
+  let lo=2, hi=45;
+  for(let i=0;i<30;i++){ const mid=(lo+hi)/2; if(f(mid)<T) lo=mid; else hi=mid; }
+  return Math.min(36,(lo+hi)/2);
+}
+function sim(r,day,start){
+  if(!r._cv) r._cv=r.segs.map(s=>speedFor(r.pace,0,s.g||0));   // calm-air speed per segment (includes hills)
+  let t=start, calm=0, flat=0; const comps=[];
+  r.segs.forEach((s,i)=>{
+    const w=windAt(day,t);
+    const comp=w.s*Math.cos((s.b-w.d)*Math.PI/180);            // + = headwind (mph)
+    const v=speedFor(r.pace,comp,s.g||0);
+    t+=s.len/MI/v; calm+=s.len/MI/r._cv[i]; flat+=s.len/MI/r.pace; comps.push(comp);
+  });
+  const dur=t-start, extra=(dur-calm)/calm*100;
+  const n=comps.length, half=Math.floor(n/2), late=comps.slice(Math.floor(n*.7));
+  const first=mean(comps.slice(0,half)), second=mean(comps.slice(half));
+  const latePen=Math.max(0,mean(late))*.5;
+  let tr=0;
+  if(state.traffic){ tr=r.traffic*(trafficFactor(day,start)+trafficFactor(day,t))/2*28; }
+  const score=Math.round(clamp(100-2*Math.max(extra,-10)-latePen-tr,0,100));
+  return {start,end:t,dur,calm,extra,score,comps,first,second,hill:(calm-flat)/flat*100,tr:r.traffic*(trafficFactor(day,start)+trafficFactor(day,t))/2};
+}
+function starts(day){ const [a0,b]=WIN[state.win]; const a=Math.max(a0,Math.ceil(sunriseFor(day)*2)/2); const o=[]; for(let s=a;s<=b+1e-9;s+=.5) o.push(s); return o; }
+function best(r,day){
+  let b=null;
+  for(const s of starts(day)){ const m=sim(r,day,s); if(m.end>sunsetFor(day)) continue; if(!b||m.score>b.score) b=m; }
+  return b;
+}
+function why(m){
+  const f=m.first,s=m.second;
+  if(Math.abs(f)<3&&Math.abs(s)<3) return 'Light wind or mostly crosswind';
+  if(f>=3&&s<=-2) return 'Headwind out, tailwind home';
+  if(f<=-2&&s>=3) return 'Tailwind out, headwind home';
+  if(f>=3&&s>=3) return 'Into the wind most of the way';
+  if(f<=-2&&s<=-2) return 'Wind at your back most of the way';
+  return 'Mixed wind, mostly crosswind';
+}
+
+/* ---------- formatting & drawing ---------- */
+function fmt(h){ let H=Math.floor(h+1e-9), M=Math.round((h-H)*60); if(M===60){H++;M=0;}
+  const ap=H>=12?'PM':'AM'; const h12=((H+11)%12)+1; return h12+':'+String(M).padStart(2,'0')+' '+ap; }
+const hr12=h=>((h+11)%12+1)+(h>=12?'p':'a');
+const segCol=(s,m,i)=>state.view==='road'?`var(--${s.t})`:col(m.comps[i]);
+const col=c=>c<=-3?'var(--tail)':c>=4?'var(--head)':'var(--cross)';
+const arrow=(from,sz)=>`<span class="ar" style="display:inline-block;transform:rotate(${(from+180)%360}deg)" aria-label="wind blowing toward ${dirName((from+180)%360)}">↑</span>`;
+
+function mapSvg(r,m){
+  const W=100,P=11,bb=r.bb, w=Math.max(bb.maxx-bb.minx,1), h=Math.max(bb.maxy-bb.miny,1);
+  const k=Math.min((W-2*P)/w,(W-2*P)/h), ox=(W-w*k)/2, oy=(W-h*k)/2;
+  const X=x=>ox+(x-bb.minx)*k, Y=y=>W-(oy+(y-bb.miny)*k);
+  const n=r.segs.length, OFF=2.6;                               // each lane sits a little to the rider's right, like a two-way road
+  const V=r.segs.map(sg=>[X(sg.x0),Y(sg.y0)]); V.push([X(r.segs[n-1].x1),Y(r.segs[n-1].y1)]);
+  const N=r.segs.map((sg,i)=>{ const dx=V[i+1][0]-V[i][0], dy=V[i+1][1]-V[i][1], L=Math.hypot(dx,dy)||1; return [-dy/L,dx/L]; });
+  const S=V.map((v,i)=>{
+    let nx,ny;
+    if(i===0) [nx,ny]=N[0]; else if(i===n) [nx,ny]=N[n-1];
+    else{
+      const ax=N[i-1][0]+N[i][0], ay=N[i-1][1]+N[i][1], L=Math.hypot(ax,ay);
+      if(L<.4) [nx,ny]=N[i];                                    // U-turn: keep the outgoing side
+      else{ nx=ax/L; ny=ay/L; const c=Math.max(.6,nx*N[i][0]+ny*N[i][1]); nx/=c; ny/=c; }
+    }
+    return [v[0]+nx*OFF,v[1]+ny*OFF];
+  });
+  let g='';
+  r.segs.forEach((sg,i)=>{ g+=`<line x1="${S[i][0].toFixed(1)}" y1="${S[i][1].toFixed(1)}" x2="${S[i+1][0].toFixed(1)}" y2="${S[i+1][1].toFixed(1)}" stroke="${segCol(sg,m,i)}"/>`; });
+  // direction-of-travel arrows, set beside the lane on the rider's right
+  let ar='';
+  [.08,.36,.64,.92].forEach(f=>{
+    const i=Math.min(n-1,Math.floor(f*n)), a=S[i], b=S[i+1];
+    const ang=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI, off=5.5;
+    const cx=(a[0]+b[0])/2+N[i][0]*off, cy=(a[1]+b[1])/2+N[i][1]*off;
+    const d='M-5.5 0 L5.5 0 M2 -3.2 L5.5 0 L2 3.2';           // long shaft with an open arrowhead
+    ar+=`<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${ang.toFixed(0)})"><path d="${d}" stroke="var(--card)" stroke-width="3.6"/><path d="${d}" stroke="var(--text)" stroke-width="1.7"/></g>`;
+  });
+  const w0=windAt(state.day,m.start+m.dur/2);
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${g}</g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">${ar}</g>
+    <circle cx="${S[0][0].toFixed(1)}" cy="${S[0][1].toFixed(1)}" r="3.6" fill="var(--text)" stroke="var(--card)" stroke-width="1.5"/>
+    <g transform="translate(88,12) rotate(${(w0.d+180)%360})" stroke="var(--text)" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 7 L0 -7 M-3.5 -3.5 L0 -7 L3.5 -3.5"/></g></svg>`;
+}
+function profile(r,m){
+  const comps=m.comps, n=40, sz=comps.length/n; let h='';
+  for(let i=0;i<n;i++){ const a=Math.floor(i*sz), b=Math.max(a+1,Math.floor((i+1)*sz));
+    const c=state.view==='road'?`var(--${r.segs[Math.min(comps.length-1,Math.floor((a+b)/2))].t})`:col(mean(comps.slice(a,b)));
+    h+=`<i style="background:${c}"></i>`; }
+  const t=state.view==='road'?'Road type along the ride':'Wind along the ride';
+  return `<div class="prof-t">${t}</div><div class="prof">${h}</div><div class="prof-l"><span>Start</span><span>Finish</span></div>`;
+}
+const scoreBg=s=>`background:rgba(42,157,143,${(.12+s/100*.55).toFixed(2)})`;
+
+/* ---------- render ---------- */
+function passes(r){
+  if(state.src!=='all'&&r.src!==state.src) return false;
+  if(state.len==='short'&&r.mi>=25) return false;
+  if(state.len==='mid'&&(r.mi<25||r.mi>50)) return false;
+  if(state.len==='long'&&r.mi<=50) return false;
+  if(state.roads==='comfy'&&r.comfort!=null&&r.comfort<70) return false;
+  if(!state.gravel&&r.gravel>=.05) return false;
+  return true;
+}
+function renderDays(){
+  document.getElementById('days').innerHTML=days.map((d,i)=>{
+    const w=windAt(i,11);
+    return `<button class="day" data-act="day" data-v="${i}" aria-pressed="${i===state.day}"><b>${d.name}</b><span>${d.num}</span>${arrow(w.d)}<span>${Math.round(w.s)} mph</span></button>`;
+  }).join('');
+}
+function renderHours(){
+  let h='';
+  for(let t=Math.ceil(sunriseFor(state.day));t<=Math.floor(sunsetFor(state.day));t++){ const w=windAt(state.day,t); h+=`<div class="hr">${hr12(t)}${arrow(w.d)}<b>${Math.round(w.s)}</b>${dirName(w.d)}</div>`; }
+  document.getElementById('hours').innerHTML=h;
+  const w=windAt(state.day,11);
+  document.getElementById('hrlabel').textContent=`Wind by hour (mph, from ${dirName(w.d)} around midday)`;
+}
+function card(x,i){
+  const r=x.r; let m=x.best, picked=false;
+  if(state.pick&&state.pick.id===r.id){ const pm=sim(r,state.day,state.pick.start); if(pm.end<=sunsetFor(state.day)){m=pm;picked=true;} }
+  const dn=days[state.day].name;
+  const trLbl=state.traffic?(r.comfort==null?' · Traffic unknown':` · Traffic ${m.tr<.12?'low':m.tr<.28?'medium':'high'}`):'';
+  const wk=x.week.map((s,d)=>s==null?`<div class="wk na"><span>${days[d].name.slice(0,3)}</span><b>–</b></div>`:
+    `<button class="wk${d===state.day?' sel':''}" data-act="day" data-v="${d}" style="${scoreBg(s)}"><span>${days[d].name.slice(0,3)}</span><b>${s}</b></button>`).join('');
+  let detail='';
+  if(state.open===r.id){
+    const opts=starts(state.day).map(s=>({s,m:sim(r,state.day,s)}));
+    const ok=opts.filter(o=>o.m.end<=sunsetFor(state.day)), top=ok.length?Math.max(...ok.map(o=>o.m.score)):0;
+    detail=`<div class="detail"><p>Every start time on ${dn}. Tap a bar to preview it.</p>
+      <div class="bars">${opts.map(o=>{ const dark=o.m.end>sunsetFor(state.day);
+        return `<button class="bar${dark?' dark':''}${(!dark&&o.m.score===top)?' best':''}${Math.abs(o.s-m.start)<.01?' cur':''}" ${dark?'disabled title="Finishes after sunset"':`data-act="start" data-id="${r.id}" data-v="${o.s}"`} style="height:${dark?8:Math.max(8,o.m.score*.64)}px" aria-label="${fmt(o.s)} score ${o.m.score}"></button>`; }).join('')}</div>
+      <div class="barl">${opts.map(o=>`<span>${Number.isInteger(o.s)?hr12(o.s):''}</span>`).join('')}</div>
+      <p style="margin-top:8px">${fmt(m.start)} start: score ${m.score}, ${m.extra>=0?'+':''}${m.extra.toFixed(0)}% time vs calm air. Grey bars would finish after dark.</p>${r.prof?elevChart(r,m):''}</div>`;
+  }
+  return `<article class="card${i===0?' top':''}">
+    <header data-act="toggle" data-id="${r.id}">
+      <div><span class="tag ${r.src}">${TAGL[r.src]}</span>${i===0?'<span class="tag pick">Top pick</span>':''}<h3>${r.name}</h3></div>
+      <div class="score" style="${scoreBg(m.score)}">${m.score}<small>WIND</small></div>
+    </header>
+    <div class="body">
+      <div class="map">${mapSvg(r,m)}</div>
+      <div class="info">
+        <div class="meta">${r.mi.toFixed(0)} mi · ${elevLbl(r)} · ${surf(r)} · ${r.pace} mph ${paceLbl(r)}</div>
+        <div class="start"><b>${dn} ${fmt(m.start)}</b>${picked?' (preview)':''} → back ${fmt(m.end)}</div>
+        <div class="why">${why(m)}</div>
+        <div class="x">${m.extra>=0?'+':''}${m.extra.toFixed(0)}% time vs calm${trLbl}</div>
+        ${roadLine(r)}
+        ${profile(r,m)}
+      </div>
+    </div>
+    <div class="week" title="Best score each day">${wk}</div>
+    ${detail}
+  </article>`;
+}
+const surf=r=>r.gravel==null?'surface n/a':r.gravel<.05?'Paved':Math.round(r.gravel*100)+'% gravel';
+const elevLbl=r=>r.hasEle===false?'no elevation':r.elev.toLocaleString()+' ft';
+const paceLbl=r=>r.src==='mine'?'(yours)':r.src==='gpx'?'(set above)':'(est.)';
+const TAGL={sample:'Sample',gpx:'Uploaded',strava:'Strava'};
+function roadLine(r){ return r.comfort==null?'<div class="rd">Road types unknown for uploaded files</div>':`<div class="rd"><b>Comfort ${r.comfort}</b> · ${roadMix(r)}</div>`; }
+const RN={trail:'trail',lane:'bike lane',quiet:'quiet street',busy:'busy road'};
+function roadMix(r){
+  return ['trail','quiet','lane','busy'].filter(k=>r.share[k]>=.03).map(k=>Math.round(r.share[k]*100)+'% '+RN[k]).join(' · ');
+}
+function renderLegend(){
+  const L=state.view==='road'
+    ?[['trail','Trail or path'],['lane','Bike lane'],['quiet','Quiet street'],['busy','Busy road']].concat(ROUTES.some(r=>r.src!=='sample')?[['unk','Unknown (your routes)']]:[])
+    :[['tail','Tailwind'],['cross','Crosswind'],['head','Headwind']];
+  document.getElementById('legend').innerHTML=L.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join('')+'<span>Arrows show direction · dot is start and finish</span>';
+}
+function renderList(){
+  const items=ROUTES.filter(passes).map(r=>({r,best:best(r,state.day),week:days.map((_,d)=>{const b=best(r,d);return b?b.score:null;})}))
+    .filter(x=>x.best).sort((a,b)=>b.best.score-a.best.score);
+  document.getElementById('list').innerHTML=items.length?items.map(card).join(''):
+    `<div class="empty">${state.src==='gpx'&&!ROUTES.some(r=>r.src==='gpx')?'Add GPX files above to see your own routes here.':state.src==='strava'&&!ROUTES.some(r=>r.src==='strava')?'Connect Strava above to see your usual routes here.':'No routes fit that day and filter. Try a different start window or length.'}</div>`;
+}
+function sendHeight(){   // lets the start page size its frame to this page
+  try{ if(parent!==window){ const w=document.querySelector('.wrap'); parent.postMessage({frenwind:'height',h:Math.ceil(w.getBoundingClientRect().height)+16},location.origin); } }catch(e){}
+}
+function render(){ renderLegend(); renderUploads(); renderDays(); renderHours(); renderList(); sendHeight(); }
+addEventListener('resize',sendHeight);
+document.addEventListener('toggle',sendHeight,true);
+
+/* ---------- GPX upload ---------- */
+const unesc=t=>t.replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
+function parseGpx(text){
+  const grab=tag=>{
+    const re=new RegExp('<'+tag+'\\b([^>]*?)(?:/>|>([\\s\\S]*?)</'+tag+'>)','g'); const out=[]; let m;
+    while((m=re.exec(text))){
+      const la=/lat\s*=\s*["']([-+\d.eE]+)["']/.exec(m[1]), lo=/lon\s*=\s*["']([-+\d.eE]+)["']/.exec(m[1]);
+      if(!la||!lo) continue;
+      const el=m[2]?/<ele>\s*([-+\d.eE]+)\s*<\/ele>/.exec(m[2]):null;
+      out.push({lat:+la[1],lon:+lo[1],ele:el?+el[1]:null});
+    }
+    return out;
+  };
+  let pts=grab('trkpt'); if(pts.length<2) pts=grab('rtept');
+  if(pts.length<2) throw new Error('no track points found');
+  const nm=/<trk>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(text)||/<name>([\s\S]*?)<\/name>/.exec(text);
+  return {pts,name:nm?unesc(nm[1]):null};
+}
+function buildGpxRoute(fname,text){
+  const g=parseGpx(text);
+  return buildFromPts(g.name||fname.replace(/\.gpx$/i,''),g.pts,'gpx');
+}
+function buildFromPts(name,P0,src){
+  const lat0=mean(P0.map(p=>p.lat)), lon0=mean(P0.map(p=>p.lon));
+  const kx=111.32*Math.cos(lat0*Math.PI/180), ky=111.2;
+  const hasEle=P0.filter(p=>p.ele!=null).length>=P0.length*.9;
+  let last=(P0.find(p=>p.ele!=null)||{ele:0}).ele;
+  const pts=P0.map(p=>{ if(p.ele!=null) last=p.ele; return {x:(p.lon-lon0)*kx,y:(p.lat-lat0)*ky,e:hasEle?last:0}; });
+  const cum=[0]; for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+  const total=cum[cum.length-1];
+  if(total<1) throw new Error('route is shorter than 1 km');
+  // smooth elevation over about 100 m either side, then count climbing with a 3 m dead band
+  const pre=[0]; pts.forEach(p=>pre.push(pre[pre.length-1]+p.e));
+  let lo=0, hi=0; const es=[];
+  for(let i=0;i<pts.length;i++){
+    while(cum[i]-cum[lo]>.1) lo++;
+    if(hi<i) hi=i;
+    while(hi<pts.length-1&&cum[hi+1]-cum[i]<=.1) hi++;
+    es.push((pre[hi+1]-pre[lo])/(hi-lo+1));
+  }
+  let gain=0, ref=es[0];
+  for(const e of es){ if(e-ref>=3){gain+=e-ref;ref=e;} else if(ref-e>=3) ref=e; }
+  // resample to even segments (about 0.4 km) so GPS jitter doesn't scramble the bearings
+  const n=Math.max(2,Math.ceil(total/Math.max(.4,total/700)));
+  const R=[]; let j=0;
+  for(let k=0;k<=n;k++){
+    const sd=total*k/n;
+    while(j<pts.length-2&&cum[j+1]<sd) j++;
+    const d=cum[j+1]-cum[j], u=d>1e-9?clamp((sd-cum[j])/d,0,1):0;
+    R.push({d:sd,x:pts[j].x+(pts[j+1].x-pts[j].x)*u,y:pts[j].y+(pts[j+1].y-pts[j].y)*u,e:es[j]+(es[j+1]-es[j])*u});
+  }
+  const segs=[]; let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  for(let k=0;k<R.length-1;k++){
+    const a=R[k], b=R[k+1], dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy);
+    if(L<1e-6) continue;
+    segs.push({x0:a.x,y0:a.y,x1:b.x,y1:b.y,len:L,b:(Math.atan2(dx,dy)*180/Math.PI+360)%360,g:hasEle?clamp((b.e-a.e)/(L*1000)*100,-15,15):0,t:'unk'});
+  }
+  R.forEach(p=>{minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y);});
+  return {name:String(name).slice(0,48),src,segs,km:total,mi:total/MI,bb:{minx,maxx,miny,maxy},
+    elev:Math.round(gain*3.28084),hasEle,maxGrade:Math.max(0,...segs.map(s=>s.g)),
+    prof:R.map(p=>({d:p.d,e:p.e*3.28084})),pace:state.gpxPace,comfort:null,share:null,gravel:null,traffic:0};
+}
+function elevChart(r,m){
+  if(!r.hasEle) return '<p>This file has no elevation data, so hills are ignored.</p>';
+  const P=r.prof, tot=P[P.length-1].d, es=P.map(p=>p.e), mn=Math.min(...es), mx=Math.max(...es), rng=Math.max(mx-mn,100);
+  const X=d=>(d/tot*296+2).toFixed(1), Y=e=>(64-(e-mn)/rng*52).toFixed(1);
+  let lines='', area=`M${X(0)},68 `;
+  P.forEach((p,i)=>{ area+=`L${X(p.d)},${Y(p.e)} `;
+    if(i>0&&r.segs[i-1]) lines+=`<line x1="${X(P[i-1].d)}" y1="${Y(P[i-1].e)}" x2="${X(p.d)}" y2="${Y(p.e)}" stroke="${segCol(r.segs[i-1],m,i-1)}"/>`; });
+  area+=`L${X(tot)},68 Z`;
+  return `<p style="margin-top:10px">Elevation along the ride, ${Math.round(mn)} to ${Math.round(mx)} ft. Hills add about ${m.hill.toFixed(0)}% time even in calm air. Steepest stretch about ${r.maxGrade.toFixed(0)}%. Line colors follow the map setting.</p>
+    <svg viewBox="0 0 300 72" class="elev" aria-hidden="true"><path d="${area}" fill="var(--line)" opacity=".7"/><g stroke-width="2.4" stroke-linecap="round">${lines}</g></svg>`;
+}
+let nextId=100;
+function setChip(group,val){
+  state[group]=val;
+  document.querySelectorAll('[data-group="'+group+'"] .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.val===val));
+}
+async function addFiles(files){
+  const msgs=[];
+  for(const f of files){
+    try{ const r=buildGpxRoute(f.name,await f.text()); r.id=nextId++; ROUTES.push(r); }
+    catch(e){ msgs.push(f.name+': '+e.message); }
+  }
+  document.getElementById('uperr').textContent=msgs.join(' · ');
+  if(ROUTES.some(r=>r.src==='gpx')) setChip('src','gpx');
+  state.pick=null; state.open=null; render();
+}
+function renderUploads(){
+  const el=document.getElementById('uploads'); if(!el) return;
+  el.innerHTML=ROUTES.filter(r=>r.src==='gpx').map(r=>`<div class="up"><span>${r.name.replace(/</g,'&lt;')} · ${r.mi.toFixed(0)} mi · ${elevLbl(r)}</span><button data-act="remove" data-id="${r.id}">Remove</button></div>`).join('');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const chip=e.target.closest('.chip');
+  if(chip){ const g=chip.parentElement.dataset.group; state[g]=chip.dataset.val; state.pick=null;
+    chip.parentElement.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===chip)); render(); return; }
+  const a=e.target.closest('[data-act]'); if(!a) return;
+  const act=a.dataset.act;
+  if(act==='day'){ state.day=+a.dataset.v; state.pick=null; }
+  else if(act==='toggle'){ const id=+a.dataset.id; state.open=state.open===id?null:id; state.pick=null; }
+  else if(act==='remove'){ const k=ROUTES.findIndex(r=>r.id===+a.dataset.id); if(k>=0) ROUTES.splice(k,1); state.open=null; state.pick=null; }
+  else if(act==='start'){ state.pick={id:+a.dataset.id,start:+a.dataset.v}; }
+  render();
+});
+const tr=document.getElementById('traffic');
+if(tr) tr.addEventListener('change',()=>{ state.traffic=tr.checked; state.pick=null; render(); });
+const gf=document.getElementById('gpxfile');
+if(gf) gf.addEventListener('change',()=>{ addFiles([...gf.files]); gf.value=''; });
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{ e.preventDefault(); const fs=[...(e.dataTransfer?e.dataTransfer.files:[])].filter(f=>/\.gpx$/i.test(f.name)); if(fs.length) addFiles(fs); });
+const pc=document.getElementById('pace');
+if(pc) pc.addEventListener('change',()=>{ const v=clamp(+pc.value||15,6,28); state.gpxPace=v; ROUTES.forEach(r=>{ if(r.src==='gpx'){ r.pace=v; r._cv=null; } }); render(); });
+const gr=document.getElementById('gravel');
+if(gr) gr.addEventListener('change',()=>{ state.gravel=gr.checked; state.pick=null; render(); });
+/* ---------- Strava ---------- */
+const stMsg=document.getElementById('stravaMsg'), stBtn=document.getElementById('stravaBtn'), stErr=document.getElementById('stravaErr');
+function decodeLine(str){
+  const out=[]; let i=0,la=0,lo=0;
+  const nx=()=>{ let b,sh=0,r=0; do{ b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32&&sh<35&&i<=str.length); return r&1?~(r>>1):r>>1; };
+  while(i<str.length){ la+=nx(); lo+=nx(); out.push({lat:la/1e5,lon:lo/1e5,ele:null}); }
+  return out;
+}
+function addStrava(o,line){
+  try{
+    const r=buildFromPts(o.name,decodeLine(line),'strava');
+    r.id=nextId++; r.sid=o.id; r.pace=o.mph?clamp(o.mph,6,28):state.gpxPace;
+    r.elev=Math.round(o.gainM*3.28084); r.meta=o;
+    ROUTES.push(r); return true;
+  }catch(e){ return false; }
+}
+async function loadStrava(){
+  try{
+    const s=await (await fetch('/api/rides?action=strava-status')).json();
+    if(s.error){ if(/sign in/i.test(s.error)){ stErr.textContent='You are not signed in on this address. Google sign-in may only work on your main domain, so test Strava there.'; stBtn.hidden=true; return; } if(!/not set up/i.test(s.error)) stErr.textContent=s.error; else stMsg.textContent='Strava is not set up on the server yet.'; if(/set up/i.test(s.error)) stBtn.hidden=true; return; }
+    if(!s.connected) return;
+    stBtn.textContent='Reconnect'; stMsg.textContent='Reading your Strava rides…';
+    const r=await fetch('/api/rides?action=strava-rides'), j=await r.json();
+    if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+    ROUTES.splice(0,ROUTES.length,...ROUTES.filter(x=>x.src!=='strava'));
+    const need=[];
+    for(const o of j.routes){ if(o.line) addStrava(o,o.line); else need.push(o); }
+    stMsg.textContent=(s.athlete?s.athlete+': ':'')+j.totalRides+' rides in the last 2 years, grouped into '+j.routes.length+' usual routes.';
+    if(ROUTES.some(x=>x.src==='strava')) setChip('src','strava');
+    render();
+    // the ride list does not always include the map line; fetch it one route at a time, most-used first
+    let done=0;
+    for(const o of need.slice(0,15)){
+      try{
+        const rr=await fetch('/api/rides?action=strava-route&id='+o.id), jj=await rr.json();
+        if(rr.status===429||rr.status===401){ stErr.textContent=jj.error||''; break; }
+        if(rr.ok&&jj.line&&addStrava(o,jj.line)){ done++; if(state.src==='all'||state.src==='strava') render(); }
+      }catch(e){}
+    }
+    if(need.length>15) stErr.textContent='Showing your 15 most-used routes without a saved map line, plus the rest that had one.';
+    if(!ROUTES.some(x=>x.src==='strava')) setChip('src','all');
+    render();
+  }catch(e){ stErr.textContent='Could not load Strava rides ('+e.message+').'; }
+}
+{
+  const m={cancelled:'Strava sign-in was cancelled.',expired:'That Strava sign-in expired. Try again.',scope:'Strava needs permission to read your activities. Try again and leave both boxes ticked.',failed:'Strava sign-in failed. Try again.',signin:'Sign in with Google on this address first. Google sign-in may only work on your main domain, not on preview links.'};
+  try{ const t=new URLSearchParams(window.parent.location.search).get('strava'); if(t&&m[t]) stErr.textContent=m[t]; }catch(e){}
+}
+async function loadForecast(city){
+  const st=document.getElementById('status');
+  st.textContent='Loading the wind forecast…';
+  try{
+    const r=await fetch('/api/rides?action=wind&city='+encodeURIComponent(city));
+    const j=await r.json();
+    if(!r.ok||!j.days) throw new Error(j.error||('HTTP '+r.status));
+    FC=j; days=makeDays(); state.day=0; state.pick=null;
+    st.textContent='Live wind forecast for '+(j.place||city)+', from Open-Meteo.';
+    try{ localStorage.setItem('frenwind.city',city); }catch(e){}
+  }catch(e){
+    FC=null; days=makeDays();
+    st.textContent='Could not load the live forecast ('+e.message+'). Showing made-up sample wind instead.';
+  }
+  render();
+}
+let city0='Fort Worth, TX';
+try{ city0=localStorage.getItem('frenwind.city')||city0; }catch(e){}
+const cityEl=document.getElementById('city');
+cityEl.value=city0;
+const go=()=>{ const v=cityEl.value.trim(); if(v) loadForecast(v); };
+document.getElementById('cityGo').addEventListener('click',go);
+cityEl.addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
+render();
+loadForecast(city0);
+loadStrava();
+</script>
+</body>
+</html>
