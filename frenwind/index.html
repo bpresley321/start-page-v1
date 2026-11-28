@@ -78,7 +78,6 @@ h1{font-size:22px;margin:0;letter-spacing:-.02em}
 .up button{background:none;border:1.5px solid var(--line);color:var(--text);border-radius:8px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
 .err{color:var(--head);font-size:12.5px;margin-top:6px}
 svg.elev{width:100%;height:auto;display:block;margin-top:4px}
-.tag.gpx{background:var(--accent-soft);color:var(--accent)}
 .rd{font-size:12px;margin-top:6px;color:var(--muted)}
 .rd b{color:var(--text)}
 .prof-t{font-size:11px;font-weight:600;color:var(--muted);margin-top:8px}
@@ -100,6 +99,10 @@ svg.elev{width:100%;height:auto;display:block;margin-top:4px}
 .barl{display:flex;gap:3px;margin-top:3px}
 .barl span{flex:1;text-align:center;font-size:9.5px;color:var(--muted);min-width:0}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
+details.filters{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:0 12px 12px;background:var(--card,transparent)}
+details.filters summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:10px 0;color:var(--text)}
+details.filters summary span{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+details.filters>.label:first-of-type{margin-top:2px}
 details.about{margin-top:18px;font-size:13px;color:var(--muted)}
 details.about summary{cursor:pointer;color:var(--text);font-weight:600}
 details.about li{margin:4px 0}
@@ -131,20 +134,14 @@ details.about li{margin:4px 0}
     <div class="err" id="stravaErr"></div>
   </div>
 
-  <div class="panel">
-    <label class="btn">Add GPX files<input class="vh" type="file" id="gpxfile" accept=".gpx,application/gpx+xml,text/xml,application/xml" multiple></label>
-    <p class="hint">Or drop files on this page. In Strava or Ride with GPS, export a route or ride as GPX. The file is read in your browser and goes nowhere. </p>
-    <div class="pace"><label for="pace">Your flat-road pace</label><input type="number" id="pace" value="15" min="6" max="28" step="0.5"><span>mph</span></div>
-    <div id="uploads"></div>
-    <div class="err" id="uperr"></div>
-  </div>
-
   <div class="label">Day</div>
   <div class="scroller" id="days"></div>
 
   <div class="label" id="hrlabel">Wind by hour</div>
   <div class="hours" id="hours"></div>
 
+  <details class="filters" id="filters">
+    <summary>Filters <span id="fcount"></span></summary>
   <div class="label">Start</div>
   <div class="chips" data-group="win">
     <button class="chip" data-val="any" aria-pressed="true">Anytime</button>
@@ -165,7 +162,6 @@ details.about li{margin:4px 0}
     <button class="chip" data-val="all" aria-pressed="true">Everything</button>
     <button class="chip" data-val="sample" aria-pressed="false">Samples</button>
     <button class="chip" data-val="strava" aria-pressed="false">My Strava rides</button>
-    <button class="chip" data-val="gpx" aria-pressed="false">My uploads</button>
   </div>
 
   <div class="label">Roads</div>
@@ -186,6 +182,7 @@ details.about li{margin:4px 0}
   <div class="row">
     <label class="switch"><input type="checkbox" id="traffic"> Rank down busy roads at busy times</label>
   </div>
+  </details>
 
   <div class="legend" id="legend"></div>
 
@@ -197,7 +194,7 @@ details.about li{margin:4px 0}
       <li>Wind is Open-Meteo's hourly forecast at about 10 m up. At bike height, and in trees or town, you'll feel somewhat less.</li>
       <li>The score is 0–100. It comes from how much longer the ride takes than in calm air, with headwinds hurting more than tailwinds help, plus a small penalty for a headwind late in the ride. Hills are counted in the baseline, so the score is about wind only.</li>
       <li>Rides start after sunrise and finish at least 15 minutes before sunset.</li>
-      <li>Sample routes are made up. Uploaded GPX routes use their real shape and elevation, but road type and surface are unknown for them. Speed on hills is a rough effort model.</li>
+      <li>Sample routes are made up. Your Strava routes use their real shape, but road type and surface are unknown for them and hills are not counted yet. Speed on hills is a rough effort model.</li>
       <li>Comfort (samples only for now) is 0–100 from the share of trails (100), quiet streets (85), bike lanes (65) and busy roads (20). "Rank down busy roads" subtracts points for busy-road exposure, scaled by a rough time-of-day guess.</li>
       <li>Tap a card to see every start time. Tap a bar to preview it.</li>
     </ul>
@@ -291,7 +288,7 @@ function trafficFactor(day,h){
 }
 
 /* ---------- scoring ---------- */
-const state={day:0,len:'any',src:'all',win:'any',traffic:false,gravel:true,gpxPace:15,view:'wind',roads:'any',open:null,pick:null};
+const state={day:0,len:'any',src:'all',win:'any',traffic:false,gravel:true,defPace:15,view:'wind',roads:'any',open:null,pick:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 
@@ -451,16 +448,16 @@ function card(x,i){
 }
 const surf=r=>r.gravel==null?'surface n/a':r.gravel<.05?'Paved':Math.round(r.gravel*100)+'% gravel';
 const elevLbl=r=>r.hasEle===false?'no elevation':r.elev.toLocaleString()+' ft';
-const paceLbl=r=>r.src==='mine'?'(yours)':r.src==='gpx'?'(set above)':'(est.)';
-const TAGL={sample:'Sample',gpx:'Uploaded',strava:'Strava'};
-function roadLine(r){ return r.comfort==null?'<div class="rd">Road types unknown for uploaded files</div>':`<div class="rd"><b>Comfort ${r.comfort}</b> · ${roadMix(r)}</div>`; }
+const paceLbl=r=>r.src==='strava'?'(yours)':'(est.)';
+const TAGL={sample:'Sample',strava:'Strava'};
+function roadLine(r){ return r.comfort==null?'<div class="rd">Road types unknown for your Strava rides</div>':`<div class="rd"><b>Comfort ${r.comfort}</b> · ${roadMix(r)}</div>`; }
 const RN={trail:'trail',lane:'bike lane',quiet:'quiet street',busy:'busy road'};
 function roadMix(r){
   return ['trail','quiet','lane','busy'].filter(k=>r.share[k]>=.03).map(k=>Math.round(r.share[k]*100)+'% '+RN[k]).join(' · ');
 }
 function renderLegend(){
   const L=state.view==='road'
-    ?[['trail','Trail or path'],['lane','Bike lane'],['quiet','Quiet street'],['busy','Busy road']].concat(ROUTES.some(r=>r.src!=='sample')?[['unk','Unknown (your routes)']]:[])
+    ?[['trail','Trail or path'],['lane','Bike lane'],['quiet','Quiet street'],['busy','Busy road']].concat(ROUTES.some(r=>r.src!=='sample')?[['unk','Unknown (your rides)']]:[])
     :[['tail','Tailwind'],['cross','Crosswind'],['head','Headwind']];
   document.getElementById('legend').innerHTML=L.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join('')+'<span>Arrows show direction · dot is start and finish</span>';
 }
@@ -468,37 +465,17 @@ function renderList(){
   const items=ROUTES.filter(passes).map(r=>({r,best:best(r,state.day),week:days.map((_,d)=>{const b=best(r,d);return b?b.score:null;})}))
     .filter(x=>x.best).sort((a,b)=>b.best.score-a.best.score);
   document.getElementById('list').innerHTML=items.length?items.map(card).join(''):
-    `<div class="empty">${state.src==='gpx'&&!ROUTES.some(r=>r.src==='gpx')?'Add GPX files above to see your own routes here.':state.src==='strava'&&!ROUTES.some(r=>r.src==='strava')?'Connect Strava above to see your usual routes here.':'No routes fit that day and filter. Try a different start window or length.'}</div>`;
+    `<div class="empty">${state.src==='strava'&&!ROUTES.some(r=>r.src==='strava')?'Connect Strava above to see your usual routes here.':'No routes fit that day and filter. Try a different start window or length.'}</div>`;
 }
 function sendHeight(){   // lets the start page size its frame to this page
   try{ if(parent!==window){ const w=document.querySelector('.wrap'); parent.postMessage({frenwind:'height',h:Math.ceil(w.getBoundingClientRect().height)+16},location.origin); } }catch(e){}
 }
-function render(){ renderLegend(); renderUploads(); renderDays(); renderHours(); renderList(); sendHeight(); }
+function filterCount(){ const n=[state.win!=='any',state.len!=='any',state.src!=='all',state.roads!=='any',state.view!=='wind',!state.gravel,state.traffic].filter(Boolean).length; const el=document.getElementById('fcount'); if(el) el.textContent=n?'· '+n+' on':''; }
+function render(){ filterCount(); renderLegend(); renderDays(); renderHours(); renderList(); sendHeight(); }
 addEventListener('resize',sendHeight);
 document.addEventListener('toggle',sendHeight,true);
 
-/* ---------- GPX upload ---------- */
-const unesc=t=>t.replace(/<!\[CDATA\[|\]\]>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").trim();
-function parseGpx(text){
-  const grab=tag=>{
-    const re=new RegExp('<'+tag+'\\b([^>]*?)(?:/>|>([\\s\\S]*?)</'+tag+'>)','g'); const out=[]; let m;
-    while((m=re.exec(text))){
-      const la=/lat\s*=\s*["']([-+\d.eE]+)["']/.exec(m[1]), lo=/lon\s*=\s*["']([-+\d.eE]+)["']/.exec(m[1]);
-      if(!la||!lo) continue;
-      const el=m[2]?/<ele>\s*([-+\d.eE]+)\s*<\/ele>/.exec(m[2]):null;
-      out.push({lat:+la[1],lon:+lo[1],ele:el?+el[1]:null});
-    }
-    return out;
-  };
-  let pts=grab('trkpt'); if(pts.length<2) pts=grab('rtept');
-  if(pts.length<2) throw new Error('no track points found');
-  const nm=/<trk>[\s\S]*?<name>([\s\S]*?)<\/name>/.exec(text)||/<name>([\s\S]*?)<\/name>/.exec(text);
-  return {pts,name:nm?unesc(nm[1]):null};
-}
-function buildGpxRoute(fname,text){
-  const g=parseGpx(text);
-  return buildFromPts(g.name||fname.replace(/\.gpx$/i,''),g.pts,'gpx');
-}
+/* ---------- routes ---------- */
 function buildFromPts(name,P0,src){
   const lat0=mean(P0.map(p=>p.lat)), lon0=mean(P0.map(p=>p.lon));
   const kx=111.32*Math.cos(lat0*Math.PI/180), ky=111.2;
@@ -537,7 +514,7 @@ function buildFromPts(name,P0,src){
   R.forEach(p=>{minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y);});
   return {name:String(name).slice(0,48),src,segs,km:total,mi:total/MI,bb:{minx,maxx,miny,maxy},
     elev:Math.round(gain*3.28084),hasEle,maxGrade:Math.max(0,...segs.map(s=>s.g)),
-    prof:R.map(p=>({d:p.d,e:p.e*3.28084})),pace:state.gpxPace,comfort:null,share:null,gravel:null,traffic:0};
+    prof:R.map(p=>({d:p.d,e:p.e*3.28084})),pace:state.defPace,comfort:null,share:null,gravel:null,traffic:0};
 }
 function elevChart(r,m){
   if(!r.hasEle) return '<p>This file has no elevation data, so hills are ignored.</p>';
@@ -555,21 +532,6 @@ function setChip(group,val){
   state[group]=val;
   document.querySelectorAll('[data-group="'+group+'"] .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.val===val));
 }
-async function addFiles(files){
-  const msgs=[];
-  for(const f of files){
-    try{ const r=buildGpxRoute(f.name,await f.text()); r.id=nextId++; ROUTES.push(r); }
-    catch(e){ msgs.push(f.name+': '+e.message); }
-  }
-  document.getElementById('uperr').textContent=msgs.join(' · ');
-  if(ROUTES.some(r=>r.src==='gpx')) setChip('src','gpx');
-  state.pick=null; state.open=null; render();
-}
-function renderUploads(){
-  const el=document.getElementById('uploads'); if(!el) return;
-  el.innerHTML=ROUTES.filter(r=>r.src==='gpx').map(r=>`<div class="up"><span>${r.name.replace(/</g,'&lt;')} · ${r.mi.toFixed(0)} mi · ${elevLbl(r)}</span><button data-act="remove" data-id="${r.id}">Remove</button></div>`).join('');
-}
-
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const chip=e.target.closest('.chip');
@@ -579,18 +541,11 @@ document.addEventListener('click',e=>{
   const act=a.dataset.act;
   if(act==='day'){ state.day=+a.dataset.v; state.pick=null; }
   else if(act==='toggle'){ const id=+a.dataset.id; state.open=state.open===id?null:id; state.pick=null; }
-  else if(act==='remove'){ const k=ROUTES.findIndex(r=>r.id===+a.dataset.id); if(k>=0) ROUTES.splice(k,1); state.open=null; state.pick=null; }
   else if(act==='start'){ state.pick={id:+a.dataset.id,start:+a.dataset.v}; }
   render();
 });
 const tr=document.getElementById('traffic');
 if(tr) tr.addEventListener('change',()=>{ state.traffic=tr.checked; state.pick=null; render(); });
-const gf=document.getElementById('gpxfile');
-if(gf) gf.addEventListener('change',()=>{ addFiles([...gf.files]); gf.value=''; });
-document.addEventListener('dragover',e=>e.preventDefault());
-document.addEventListener('drop',e=>{ e.preventDefault(); const fs=[...(e.dataTransfer?e.dataTransfer.files:[])].filter(f=>/\.gpx$/i.test(f.name)); if(fs.length) addFiles(fs); });
-const pc=document.getElementById('pace');
-if(pc) pc.addEventListener('change',()=>{ const v=clamp(+pc.value||15,6,28); state.gpxPace=v; ROUTES.forEach(r=>{ if(r.src==='gpx'){ r.pace=v; r._cv=null; } }); render(); });
 const gr=document.getElementById('gravel');
 if(gr) gr.addEventListener('change',()=>{ state.gravel=gr.checked; state.pick=null; render(); });
 /* ---------- Strava ---------- */
@@ -604,7 +559,7 @@ function decodeLine(str){
 function addStrava(o,line){
   try{
     const r=buildFromPts(o.name,decodeLine(line),'strava');
-    r.id=nextId++; r.sid=o.id; r.pace=o.mph?clamp(o.mph,6,28):state.gpxPace;
+    r.id=nextId++; r.sid=o.id; r.pace=o.mph?clamp(o.mph,6,28):state.defPace;
     r.elev=Math.round(o.gainM*3.28084); r.meta=o;
     ROUTES.push(r); return true;
   }catch(e){ return false; }
