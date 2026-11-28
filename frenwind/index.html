@@ -612,7 +612,7 @@ function addStrava(o,line){
 async function loadStrava(){
   try{
     const s=await (await fetch('/api/rides?action=strava-status')).json();
-    if(s.error){ if(!/not set up/i.test(s.error)) stErr.textContent=s.error; else stMsg.textContent='Strava is not set up on the server yet.'; if(/set up/i.test(s.error)) stBtn.hidden=true; return; }
+    if(s.error){ if(/sign in/i.test(s.error)){ stErr.textContent='You are not signed in on this address. Google sign-in may only work on your main domain, so test Strava there.'; stBtn.hidden=true; return; } if(!/not set up/i.test(s.error)) stErr.textContent=s.error; else stMsg.textContent='Strava is not set up on the server yet.'; if(/set up/i.test(s.error)) stBtn.hidden=true; return; }
     if(!s.connected) return;
     stBtn.textContent='Reconnect'; stMsg.textContent='Reading your Strava rides…';
     const r=await fetch('/api/rides?action=strava-rides'), j=await r.json();
@@ -638,7 +638,7 @@ async function loadStrava(){
   }catch(e){ stErr.textContent='Could not load Strava rides ('+e.message+').'; }
 }
 {
-  const m={cancelled:'Strava sign-in was cancelled.',expired:'That Strava sign-in expired. Try again.',scope:'Strava needs permission to read your activities. Try again and leave both boxes ticked.',failed:'Strava sign-in failed. Try again.'};
+  const m={cancelled:'Strava sign-in was cancelled.',expired:'That Strava sign-in expired. Try again.',scope:'Strava needs permission to read your activities. Try again and leave both boxes ticked.',failed:'Strava sign-in failed. Try again.',signin:'Sign in with Google on this address first. Google sign-in may only work on your main domain, not on preview links.'};
   try{ const t=new URLSearchParams(window.parent.location.search).get('strava'); if(t&&m[t]) stErr.textContent=m[t]; }catch(e){}
 }
 async function loadForecast(city){
