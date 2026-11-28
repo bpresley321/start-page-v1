@@ -99,6 +99,10 @@ svg.elev{width:100%;height:auto;display:block;margin-top:4px}
 .barl{display:flex;gap:3px;margin-top:3px}
 .barl span{flex:1;text-align:center;font-size:9.5px;color:var(--muted);min-width:0}
 .empty{text-align:center;color:var(--muted);padding:30px 10px}
+details.filters{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:0 12px 12px;background:var(--card,transparent)}
+details.filters summary{cursor:pointer;font-weight:600;font-size:13.5px;padding:10px 0;color:var(--text)}
+details.filters summary span{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+details.filters>.label:first-of-type{margin-top:2px}
 details.about{margin-top:18px;font-size:13px;color:var(--muted)}
 details.about summary{cursor:pointer;color:var(--text);font-weight:600}
 details.about li{margin:4px 0}
@@ -136,6 +140,8 @@ details.about li{margin:4px 0}
   <div class="label" id="hrlabel">Wind by hour</div>
   <div class="hours" id="hours"></div>
 
+  <details class="filters" id="filters">
+    <summary>Filters <span id="fcount"></span></summary>
   <div class="label">Start</div>
   <div class="chips" data-group="win">
     <button class="chip" data-val="any" aria-pressed="true">Anytime</button>
@@ -176,6 +182,7 @@ details.about li{margin:4px 0}
   <div class="row">
     <label class="switch"><input type="checkbox" id="traffic"> Rank down busy roads at busy times</label>
   </div>
+  </details>
 
   <div class="legend" id="legend"></div>
 
@@ -463,7 +470,8 @@ function renderList(){
 function sendHeight(){   // lets the start page size its frame to this page
   try{ if(parent!==window){ const w=document.querySelector('.wrap'); parent.postMessage({frenwind:'height',h:Math.ceil(w.getBoundingClientRect().height)+16},location.origin); } }catch(e){}
 }
-function render(){ renderLegend(); renderDays(); renderHours(); renderList(); sendHeight(); }
+function filterCount(){ const n=[state.win!=='any',state.len!=='any',state.src!=='all',state.roads!=='any',state.view!=='wind',!state.gravel,state.traffic].filter(Boolean).length; const el=document.getElementById('fcount'); if(el) el.textContent=n?'· '+n+' on':''; }
+function render(){ filterCount(); renderLegend(); renderDays(); renderHours(); renderList(); sendHeight(); }
 addEventListener('resize',sendHeight);
 document.addEventListener('toggle',sendHeight,true);
 
