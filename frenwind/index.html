@@ -180,6 +180,9 @@ details.about li{margin:4px 0}
     <label class="switch"><input type="checkbox" id="gravel" checked> Include routes with gravel</label>
   </div>
   <div class="row">
+    <label class="switch"><input type="checkbox" id="outHead" checked> Prefer headwind out, tailwind home</label>
+  </div>
+  <div class="row">
     <label class="switch"><input type="checkbox" id="traffic"> Rank down busy roads at busy times</label>
   </div>
   </details>
@@ -192,7 +195,7 @@ details.about li{margin:4px 0}
     <summary>About this page</summary>
     <ul>
       <li>Wind is Open-Meteo's hourly forecast at about 10 m up. At bike height, and in trees or town, you'll feel somewhat less.</li>
-      <li>The score is 0–100. It comes from how much longer the ride takes than in calm air, with headwinds hurting more than tailwinds help, plus a small penalty for a headwind late in the ride. Hills are counted in the baseline, so the score is about wind only.</li>
+      <li>The score is 0–100. It comes from how much longer the ride takes than in calm air, with headwinds hurting more than tailwinds help, plus a small penalty for a headwind late in the ride. With "Prefer headwind out, tailwind home" on, up to 12 points are added when the first half is into the wind and the second half is with it (and taken away for the reverse). Hills are counted in the baseline, so the score is about wind only.</li>
       <li>Rides start after sunrise and finish at least 15 minutes before sunset.</li>
       <li>Sample routes are made up. Your Strava routes use their real shape, but road type and surface are unknown for them and hills are not counted yet. Speed on hills is a rough effort model.</li>
       <li>Comfort (samples only for now) is 0–100 from the share of trails (100), quiet streets (85), bike lanes (65) and busy roads (20). "Rank down busy roads" subtracts points for busy-road exposure, scaled by a rough time-of-day guess.</li>
@@ -288,7 +291,7 @@ function trafficFactor(day,h){
 }
 
 /* ---------- scoring ---------- */
-const state={day:0,len:'any',src:'all',win:'any',traffic:false,gravel:true,defPace:15,view:'wind',roads:'any',open:null,pick:null};
+const state={day:0,len:'any',src:'all',win:'any',traffic:false,gravel:true,outHead:true,defPace:15,view:'wind',roads:'any',open:null,pick:null};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 
@@ -315,7 +318,9 @@ function sim(r,day,start){
   const latePen=Math.max(0,mean(late))*.5;
   let tr=0;
   if(state.traffic){ tr=r.traffic*(trafficFactor(day,start)+trafficFactor(day,t))/2*28; }
-  const score=Math.round(clamp(100-2*Math.max(extra,-10)-latePen-tr,0,100));
+  // preference: into the wind early, tailwind home. Rewards routes whose first half is windier than the second.
+  const pref=state.outHead?clamp(.6*(first-second),-12,12):0;
+  const score=Math.round(clamp(100-2*Math.max(extra,-10)-latePen-tr+pref,0,100));
   return {start,end:t,dur,calm,extra,score,comps,first,second,hill:(calm-flat)/flat*100,tr:r.traffic*(trafficFactor(day,start)+trafficFactor(day,t))/2};
 }
 function starts(day){ const [a0,b]=WIN[state.win]; const a=Math.max(a0,Math.ceil(sunriseFor(day)*2)/2); const o=[]; for(let s=a;s<=b+1e-9;s+=.5) o.push(s); return o; }
@@ -470,7 +475,7 @@ function renderList(){
 function sendHeight(){   // lets the start page size its frame to this page
   try{ if(parent!==window){ const w=document.querySelector('.wrap'); parent.postMessage({frenwind:'height',h:Math.ceil(w.getBoundingClientRect().height)+16},location.origin); } }catch(e){}
 }
-function filterCount(){ const n=[state.win!=='any',state.len!=='any',state.src!=='all',state.roads!=='any',state.view!=='wind',!state.gravel,state.traffic].filter(Boolean).length; const el=document.getElementById('fcount'); if(el) el.textContent=n?'· '+n+' on':''; }
+function filterCount(){ const n=[state.win!=='any',state.len!=='any',state.src!=='all',state.roads!=='any',state.view!=='wind',!state.gravel,state.traffic,!state.outHead].filter(Boolean).length; const el=document.getElementById('fcount'); if(el) el.textContent=n?'· '+n+' on':''; }
 function render(){ filterCount(); renderLegend(); renderDays(); renderHours(); renderList(); sendHeight(); }
 addEventListener('resize',sendHeight);
 document.addEventListener('toggle',sendHeight,true);
@@ -546,6 +551,8 @@ document.addEventListener('click',e=>{
 });
 const tr=document.getElementById('traffic');
 if(tr) tr.addEventListener('change',()=>{ state.traffic=tr.checked; state.pick=null; render(); });
+const oh=document.getElementById('outHead');
+if(oh) oh.addEventListener('change',()=>{ state.outHead=oh.checked; state.pick=null; render(); });
 const gr=document.getElementById('gravel');
 if(gr) gr.addEventListener('change',()=>{ state.gravel=gr.checked; state.pick=null; render(); });
 /* ---------- Strava ---------- */
@@ -560,6 +567,8 @@ function addStrava(o,line){
   try{
     const r=buildFromPts(o.name,decodeLine(line),'strava');
     r.id=nextId++; r.sid=o.id; r.pace=o.mph?clamp(o.mph,6,28):state.defPace;
+    // the saved map line cuts corners, so stretch segment lengths to the real ride distance
+    const k=o.km/r.km; if(k>1&&k<1.4){ r.segs.forEach(s=>{s.len*=k;}); r.prof.forEach(p=>{p.d*=k;}); r.km=o.km; r.mi=o.km/1.609344; }
     r.elev=Math.round(o.gainM*3.28084); r.meta=o;
     ROUTES.push(r); return true;
   }catch(e){ return false; }
