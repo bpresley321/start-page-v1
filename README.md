@@ -93,3 +93,8 @@ The third tab, **Rides**, holds Frenwind: it ranks routes by how kind the wind i
 - `api/rides.js` is one function for everything Frenwind needs from the server (the free plan allows 12 functions, so Strava sign-in will be added here as more actions, not as new files). `?action=wind&city=Fort Worth, TX` returns 7 days of hourly wind, sunrise and sunset from Open-Meteo.
 - Routes for now: made-up samples, and any GPX file you add (read in the browser, never uploaded). Strava ride history is the next step.
 - The city is remembered in that browser. No ride data is stored on the server.
+
+### Strava (Rides tab)
+Add two Vercel environment variables, then redeploy: `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` (from strava.com/settings/api).
+The app's Authorization Callback Domain must be the site's domain (no https://, no path). Tokens are stored server-side in Redis; the
+page only receives grouped route summaries. Actions live in `api/rides.js` (`strava-login`, `-callback`, `-status`, `-rides`, `-route`, `-disconnect`).

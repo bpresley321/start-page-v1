@@ -125,9 +125,15 @@ details.about li{margin:4px 0}
   <div class="banner" id="status" role="status">Loading the wind forecast…</div>
   <div class="loc"><label for="city">Where do you ride?</label><input id="city" type="text" autocomplete="off" placeholder="City, ST"><button id="cityGo" type="button">Update</button></div>
 
+  <div class="panel" id="stravaPanel">
+    <div class="up" style="border:0;padding:0"><span id="stravaMsg">Use your own Strava ride history: your usual routes, ranked by the wind.</span>
+    <a class="btn" id="stravaBtn" href="/api/rides?action=strava-login" target="_top">Connect Strava</a></div>
+    <div class="err" id="stravaErr"></div>
+  </div>
+
   <div class="panel">
     <label class="btn">Add GPX files<input class="vh" type="file" id="gpxfile" accept=".gpx,application/gpx+xml,text/xml,application/xml" multiple></label>
-    <p class="hint">Or drop files on this page. In Strava or Ride with GPS, export a route or ride as GPX. The file is read in your browser and goes nowhere. Strava ride history will come in a later step.</p>
+    <p class="hint">Or drop files on this page. In Strava or Ride with GPS, export a route or ride as GPX. The file is read in your browser and goes nowhere. </p>
     <div class="pace"><label for="pace">Your flat-road pace</label><input type="number" id="pace" value="15" min="6" max="28" step="0.5"><span>mph</span></div>
     <div id="uploads"></div>
     <div class="err" id="uperr"></div>
@@ -158,6 +164,7 @@ details.about li{margin:4px 0}
   <div class="chips" data-group="src">
     <button class="chip" data-val="all" aria-pressed="true">Everything</button>
     <button class="chip" data-val="sample" aria-pressed="false">Samples</button>
+    <button class="chip" data-val="strava" aria-pressed="false">My Strava rides</button>
     <button class="chip" data-val="gpx" aria-pressed="false">My uploads</button>
   </div>
 
@@ -445,7 +452,7 @@ function card(x,i){
 const surf=r=>r.gravel==null?'surface n/a':r.gravel<.05?'Paved':Math.round(r.gravel*100)+'% gravel';
 const elevLbl=r=>r.hasEle===false?'no elevation':r.elev.toLocaleString()+' ft';
 const paceLbl=r=>r.src==='mine'?'(yours)':r.src==='gpx'?'(set above)':'(est.)';
-const TAGL={sample:'Sample',gpx:'Uploaded'};
+const TAGL={sample:'Sample',gpx:'Uploaded',strava:'Strava'};
 function roadLine(r){ return r.comfort==null?'<div class="rd">Road types unknown for uploaded files</div>':`<div class="rd"><b>Comfort ${r.comfort}</b> · ${roadMix(r)}</div>`; }
 const RN={trail:'trail',lane:'bike lane',quiet:'quiet street',busy:'busy road'};
 function roadMix(r){
@@ -453,7 +460,7 @@ function roadMix(r){
 }
 function renderLegend(){
   const L=state.view==='road'
-    ?[['trail','Trail or path'],['lane','Bike lane'],['quiet','Quiet street'],['busy','Busy road']].concat(ROUTES.some(r=>r.src==='gpx')?[['unk','Unknown (uploaded)']]:[])
+    ?[['trail','Trail or path'],['lane','Bike lane'],['quiet','Quiet street'],['busy','Busy road']].concat(ROUTES.some(r=>r.src!=='sample')?[['unk','Unknown (your routes)']]:[])
     :[['tail','Tailwind'],['cross','Crosswind'],['head','Headwind']];
   document.getElementById('legend').innerHTML=L.map(([c,t])=>`<span><i style="background:var(--${c})"></i>${t}</span>`).join('')+'<span>Arrows show direction · dot is start and finish</span>';
 }
@@ -461,7 +468,7 @@ function renderList(){
   const items=ROUTES.filter(passes).map(r=>({r,best:best(r,state.day),week:days.map((_,d)=>{const b=best(r,d);return b?b.score:null;})}))
     .filter(x=>x.best).sort((a,b)=>b.best.score-a.best.score);
   document.getElementById('list').innerHTML=items.length?items.map(card).join(''):
-    `<div class="empty">${state.src==='gpx'&&!ROUTES.some(r=>r.src==='gpx')?'Add GPX files above to see your own routes here.':'No routes fit that day and filter. Try a different start window or length.'}</div>`;
+    `<div class="empty">${state.src==='gpx'&&!ROUTES.some(r=>r.src==='gpx')?'Add GPX files above to see your own routes here.':state.src==='strava'&&!ROUTES.some(r=>r.src==='strava')?'Connect Strava above to see your usual routes here.':'No routes fit that day and filter. Try a different start window or length.'}</div>`;
 }
 function sendHeight(){   // lets the start page size its frame to this page
   try{ if(parent!==window){ const w=document.querySelector('.wrap'); parent.postMessage({frenwind:'height',h:Math.ceil(w.getBoundingClientRect().height)+16},location.origin); } }catch(e){}
@@ -489,7 +496,10 @@ function parseGpx(text){
   return {pts,name:nm?unesc(nm[1]):null};
 }
 function buildGpxRoute(fname,text){
-  const g=parseGpx(text), P0=g.pts;
+  const g=parseGpx(text);
+  return buildFromPts(g.name||fname.replace(/\.gpx$/i,''),g.pts,'gpx');
+}
+function buildFromPts(name,P0,src){
   const lat0=mean(P0.map(p=>p.lat)), lon0=mean(P0.map(p=>p.lon));
   const kx=111.32*Math.cos(lat0*Math.PI/180), ky=111.2;
   const hasEle=P0.filter(p=>p.ele!=null).length>=P0.length*.9;
@@ -525,7 +535,7 @@ function buildGpxRoute(fname,text){
     segs.push({x0:a.x,y0:a.y,x1:b.x,y1:b.y,len:L,b:(Math.atan2(dx,dy)*180/Math.PI+360)%360,g:hasEle?clamp((b.e-a.e)/(L*1000)*100,-15,15):0,t:'unk'});
   }
   R.forEach(p=>{minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y);});
-  return {name:(g.name||fname.replace(/\.gpx$/i,'')).slice(0,48),src:'gpx',segs,km:total,mi:total/MI,bb:{minx,maxx,miny,maxy},
+  return {name:String(name).slice(0,48),src,segs,km:total,mi:total/MI,bb:{minx,maxx,miny,maxy},
     elev:Math.round(gain*3.28084),hasEle,maxGrade:Math.max(0,...segs.map(s=>s.g)),
     prof:R.map(p=>({d:p.d,e:p.e*3.28084})),pace:state.gpxPace,comfort:null,share:null,gravel:null,traffic:0};
 }
@@ -583,6 +593,54 @@ const pc=document.getElementById('pace');
 if(pc) pc.addEventListener('change',()=>{ const v=clamp(+pc.value||15,6,28); state.gpxPace=v; ROUTES.forEach(r=>{ if(r.src==='gpx'){ r.pace=v; r._cv=null; } }); render(); });
 const gr=document.getElementById('gravel');
 if(gr) gr.addEventListener('change',()=>{ state.gravel=gr.checked; state.pick=null; render(); });
+/* ---------- Strava ---------- */
+const stMsg=document.getElementById('stravaMsg'), stBtn=document.getElementById('stravaBtn'), stErr=document.getElementById('stravaErr');
+function decodeLine(str){
+  const out=[]; let i=0,la=0,lo=0;
+  const nx=()=>{ let b,sh=0,r=0; do{ b=str.charCodeAt(i++)-63; r|=(b&31)<<sh; sh+=5; }while(b>=32&&sh<35&&i<=str.length); return r&1?~(r>>1):r>>1; };
+  while(i<str.length){ la+=nx(); lo+=nx(); out.push({lat:la/1e5,lon:lo/1e5,ele:null}); }
+  return out;
+}
+function addStrava(o,line){
+  try{
+    const r=buildFromPts(o.name,decodeLine(line),'strava');
+    r.id=nextId++; r.sid=o.id; r.pace=o.mph?clamp(o.mph,6,28):state.gpxPace;
+    r.elev=Math.round(o.gainM*3.28084); r.meta=o;
+    ROUTES.push(r); return true;
+  }catch(e){ return false; }
+}
+async function loadStrava(){
+  try{
+    const s=await (await fetch('/api/rides?action=strava-status')).json();
+    if(s.error){ if(!/not set up/i.test(s.error)) stErr.textContent=s.error; else stMsg.textContent='Strava is not set up on the server yet.'; if(/set up/i.test(s.error)) stBtn.hidden=true; return; }
+    if(!s.connected) return;
+    stBtn.textContent='Reconnect'; stMsg.textContent='Reading your Strava rides…';
+    const r=await fetch('/api/rides?action=strava-rides'), j=await r.json();
+    if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+    ROUTES.splice(0,ROUTES.length,...ROUTES.filter(x=>x.src!=='strava'));
+    const need=[];
+    for(const o of j.routes){ if(o.line) addStrava(o,o.line); else need.push(o); }
+    stMsg.textContent=(s.athlete?s.athlete+': ':'')+j.totalRides+' rides in the last 2 years, grouped into '+j.routes.length+' usual routes.';
+    if(ROUTES.some(x=>x.src==='strava')) setChip('src','strava');
+    render();
+    // the ride list does not always include the map line; fetch it one route at a time, most-used first
+    let done=0;
+    for(const o of need.slice(0,15)){
+      try{
+        const rr=await fetch('/api/rides?action=strava-route&id='+o.id), jj=await rr.json();
+        if(rr.status===429||rr.status===401){ stErr.textContent=jj.error||''; break; }
+        if(rr.ok&&jj.line&&addStrava(o,jj.line)){ done++; if(state.src==='all'||state.src==='strava') render(); }
+      }catch(e){}
+    }
+    if(need.length>15) stErr.textContent='Showing your 15 most-used routes without a saved map line, plus the rest that had one.';
+    if(!ROUTES.some(x=>x.src==='strava')) setChip('src','all');
+    render();
+  }catch(e){ stErr.textContent='Could not load Strava rides ('+e.message+').'; }
+}
+{
+  const m={cancelled:'Strava sign-in was cancelled.',expired:'That Strava sign-in expired. Try again.',scope:'Strava needs permission to read your activities. Try again and leave both boxes ticked.',failed:'Strava sign-in failed. Try again.'};
+  try{ const t=new URLSearchParams(window.parent.location.search).get('strava'); if(t&&m[t]) stErr.textContent=m[t]; }catch(e){}
+}
 async function loadForecast(city){
   const st=document.getElementById('status');
   st.textContent='Loading the wind forecast…';
@@ -608,6 +666,7 @@ document.getElementById('cityGo').addEventListener('click',go);
 cityEl.addEventListener('keydown',e=>{ if(e.key==='Enter') go(); });
 render();
 loadForecast(city0);
+loadStrava();
 </script>
 </body>
 </html>
