@@ -246,6 +246,13 @@ body.on-mon #btn-add,body.on-mon #btn-edit{display:none}
 .cam{aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
 .cam iframe{display:block;width:100%;height:100%;border:0}
 .snow{margin:0 0 6px}
+.wk-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wk{padding:7px 10px;min-width:0}
+.wk h3{margin:0 0 3px;font-size:.78em;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.wk-line{display:flex;align-items:baseline;gap:5px;white-space:nowrap;font-size:.92em}.wk-line b{font-size:1.15em}
+.wk-mi{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.wk-big{display:flex;align-items:baseline;gap:6px}.wk-big b{font-size:1.9em;line-height:1.1;color:var(--accent)}.wk-big span{color:var(--muted);font-size:.88em}
+.wk-msg{font-size:.86em;color:var(--muted)}.wk-msg a{color:var(--accent);font-weight:600}
 .cyc .up{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;align-items:baseline;font-size:.9em;margin-bottom:4px}
 .cyc .up .d{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cyc .up .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -475,7 +482,7 @@ async function checkAuth(){
   }catch(e){ pull(); return; }   // offline or no server: keep working from this device's copy
   if(auth.configured){
     if(pass) dropPass();          // the passcode is retired once Google sign-in is on
-    if(auth.signedIn){ lock(false); syncMsg='Sync is on.'; pull().then(()=>checkShop()); loadCalendar(); }
+    if(auth.signedIn){ lock(false); syncMsg='Sync is on.'; pull().then(()=>checkShop()); loadCalendar(); loadWeek(); }
     else lock(true,SIGNIN_MSG[m]||'');
   } else pull();
 }
@@ -568,7 +575,7 @@ function ago(iso){ if(!iso) return ''; const m=Math.round((Date.now()-new Date(i
 
 /* ---------- cards ---------- */
 let headerMode=null, photoSeq=0, photoShown=0;   // header photo: which mode, and which load is newest
-const cache={weather:null,wx:{},news:{},sports:null,cal:null,snow:null,mon:null,cyc:null};
+const cache={weather:null,wx:{},news:{},sports:null,cal:null,snow:null,mon:null,cyc:null,week:null};
 let addingCity=false;
 function tasksCard(){
   const d=S.tasks.filter(t=>t.done).length, n=S.tasks.length;
@@ -688,6 +695,29 @@ function calendarCard(){
   const key=c.calendars.length>1||c.calendars.some(x=>x.error)?`<div class="cal-key">${c.calendars.map(x=>x.error?`<span class="bad">⚠ ${esc(x.name)} didn't load</span>`:`<span><i class="dot" style="background:${CAL_COLORS[x.idx%CAL_COLORS.length]}"></i>${esc(x.name)}</span>`).join('')}</div>`:'';
   return `<section class="card" aria-labelledby="h-cal">${head}${body}${key}</section>`;
 }
+/* ---------- This week: Strava rides/runs + tasks done (two half-width boxes, top of column 4) ---------- */
+function weekStartLocal(d=new Date()){ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x.getTime(); }   // Monday 00:00
+function weekRow(){
+  const w=cache.week;
+  let strava;
+  if(!w) strava='<div class="wk-msg">Loading…</div>';
+  else if(w.connected===false) strava='<div class="wk-msg"><a href="#rides">Connect Strava</a> in Rides</div>';
+  else if(w.error) strava=`<div class="wk-msg">${esc(w.error)}</div>`;
+  else strava=`<div class="wk-line"><span aria-hidden="true">🚴</span><b>${w.rides}</b> ${w.rides===1?'ride':'rides'}<span class="wk-mi">${w.rideMiles} mi</span></div><div class="wk-line"><span aria-hidden="true">🏃</span><b>${w.runs}</b> ${w.runs===1?'run':'runs'}<span class="wk-mi">${w.runMiles} mi</span></div>`;
+  const since=weekStartLocal(), done=(S.doneLog||[]).filter(x=>x.at>=since).length;
+  return `<div class="wk-row">
+    <section class="card wk" aria-labelledby="h-wk1"><h3 id="h-wk1">This week</h3>${strava}</section>
+    <section class="card wk" aria-labelledby="h-wk2"><h3 id="h-wk2">Tasks done</h3><div class="wk-big"><b>${done}</b><span>this week</span></div></section>
+  </div>`;
+}
+async function loadWeek(){
+  if(!auth.signedIn) return;
+  const r=await fetch('/api/rides?action=strava-week').catch(()=>null);
+  const j=r?await r.json().catch(()=>({})):{};
+  cache.week=r&&r.ok?j:(j.connected===false||(r&&r.status===409)?{connected:false}:{error:r&&r.status===503?'Strava not set up':'Strava unavailable'});
+  softRender();
+}
+
 /* ---------- Cycling (men's WorldTour + ProSeries, from Wikipedia) ---------- */
 function cycDate(a,b){
   const f=d=>fromKey(d).toLocaleDateString('en-US',{month:'short',day:'numeric'});
@@ -754,7 +784,7 @@ function render(){
   $('#c2').innerHTML=`${byCol(2)}${NEWS.map(n=>newsCard(n[0],n[1])).join('')}`;
   $('#c3').innerHTML=byCol(3);
   renderShop();
-  $('#c4').innerHTML=`${calendarCard()}${cyclingCard()}${sportsCard()}${c4}${addGroup}`;
+  $('#c4').innerHTML=`${weekRow()}${calendarCard()}${cyclingCard()}${sportsCard()}${c4}${addGroup}`;
   const bar=document.querySelector('.wtabs'), on=bar&&bar.querySelector('.wtab.on');
   if(on) bar.scrollLeft=Math.max(0,on.offsetLeft-bar.offsetLeft-bar.clientWidth/2+on.offsetWidth/2);
 }
@@ -1001,7 +1031,10 @@ const root=$('#cols');
 root.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b||b.tagName==='SELECT'||b.tagName==='INPUT'&&b.type!=='checkbox') return;
   const act=b.dataset.act, g=b.dataset.g?findGroup(b.dataset.g):null;
-  if(act==='toggle'){ const t=S.tasks.find(x=>x.id===b.dataset.id); t.done=b.checked; }
+  if(act==='toggle'){ const t=S.tasks.find(x=>x.id===b.dataset.id); t.done=b.checked;
+    // Weekly "done" counter: log each check; unchecking takes it back. Kept 120 days; deleting a task keeps its count.
+    S.doneLog=(S.doneLog||[]).filter(x=>x.id!==t.id&&Date.now()-x.at<120*864e5);
+    if(t.done) S.doneLog.push({id:t.id,at:Date.now()}); }
   else if(act==='deltask'){ S.tasks=S.tasks.filter(x=>x.id!==b.dataset.id); }
   else if(act==='cleardone'){ S.tasks=S.tasks.filter(x=>!x.done); }
   else if(act==='dellink'){ g.links=g.links.filter(l=>l.id!==b.dataset.id); }
@@ -1158,6 +1191,7 @@ setInterval(loadSports,5*60*1000);
 setInterval(loadCalendar,10*60*1000);
 setInterval(loadSnow,15*60*1000);
 setInterval(loadCycling,3*3600*1000);
+setInterval(loadWeek,15*60*1000);
 setInterval(()=>loadMonitor(true),10*60*1000);
 setInterval(()=>checkShop(),30*60*1000);
 setInterval(()=>{ loadWeather(true); NEWS.forEach(n=>loadNews(n[0])); },15*60*1000);

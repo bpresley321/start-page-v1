@@ -10,6 +10,7 @@ const HANDLERS = {
   'strava-rides': strava('rides'),
   'strava-route': strava('route'),
   'strava-disconnect': strava('disconnect'),
+  'strava-week': strava('week'),   // Home's weekly counter (start page)
 };
 
 function action(req) {

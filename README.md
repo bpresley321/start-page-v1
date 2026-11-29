@@ -98,3 +98,6 @@ The third tab, **Rides**, holds Frenwind: it ranks routes by how kind the wind i
 Add two Vercel environment variables, then redeploy: `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` (from strava.com/settings/api).
 The app's Authorization Callback Domain must be the site's domain (no https://, no path). Tokens are stored server-side in Redis; the
 page only receives grouped route summaries. Actions live in `api/rides.js` (`strava-login`, `-callback`, `-status`, `-rides`, `-route`, `-disconnect`).
+
+## This week row (Home, top of column 4)
+Two half-width boxes. **This week**: rides and runs since Monday 00:00 Central with miles, from `/api/rides?action=strava-week` (a read-only action added next to Frenwind's Strava actions; it reuses Frenwind's stored Strava connection, counts private activities too, cached 15 minutes). **Tasks done**: tasks checked off since Monday, from `doneLog` in the synced data (unchecking removes the count; deleting a checked task keeps it).
