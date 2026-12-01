@@ -76,12 +76,13 @@ test('monitor: one failing source does not break the rest', async () => {
     if (u.includes('waterdatafortexas')) return { ok: true, text: async () => '<title>Lake Weatherford: 57.6% full as of 2026-11-21</title>' };
     if (u.includes('nasstatus')) return { ok: true, text: async () => '<AIRPORT_STATUS_INFORMATION></AIRPORT_STATUS_INFORMATION>' };
     if (u.includes('yahoo')) return { ok: false, status: 429 };
+    if (u.includes('pizzint')) return { ok: true, json: async () => ({ success: true, defcon_level: 5, data_freshness: 'fresh', data: [{}, {}, {}, {}, {}, {}] }) };
     if (u.includes('stooq')) return { ok: true, text: async () => 'Date,Open,High,Low,Close,Volume\n2026-11-19,600,605,598,602.10,1\n2026-11-20,602,604,590,592.00,1\n' };
     throw new Error('unexpected ' + u);
   };
   try {
     const rows = await M.monitor(place, { stormRisk: async () => ({ today: { none: true }, tomorrow: { none: true } }) });
-    assert.deepStrictEqual(rows.map((r) => r.id + ':' + r.status), ['nws:green', 'spc:green', 'lake:yellow', 'aqi:gray', 'uv:green', 'dfw:green', 'spy:yellow']);
+    assert.deepStrictEqual(rows.map((r) => r.id + ':' + r.status), ['nws:green', 'spc:green', 'lake:yellow', 'aqi:gray', 'uv:green', 'dfw:green', 'spy:yellow', 'pizza:green']);
   } finally { global.fetch = real; }
 });
 
@@ -126,4 +127,18 @@ test('uv: today\'s peak with time; tomorrow after 5 PM; colors', () => {
   assert.strictEqual(M.uvRow(j([6.4, 1]), place, noon).status, 'yellow');
   assert.strictEqual(M.uvRow(j([9, 1]), place, noon).status, 'red');
   assert.strictEqual(M.uvRow({}, place).status, 'gray');
+});
+
+test('pizza: DOUGHCON level and colors; outages and bad data show no data', () => {
+  const r = M.pizzaRow({ success: true, defcon_level: 5, data_freshness: 'fresh', data: [1, 2, 3, 4, 5, 6] });
+  assert.deepStrictEqual([r.status, r.value, r.label, r.short], ['green', 'DOUGHCON 5 · Fade out', 'Pizza', '5']);
+  assert.match(r.detail, /^6 pizzerias near the Pentagon/);
+  assert.strictEqual(M.pizzaRow({ defcon_level: 3, data: [1] }).status, 'yellow');
+  assert.strictEqual(M.pizzaRow({ defcon_level: '2', data: [1] }).status, 'red');
+  assert.strictEqual(M.pizzaRow({ defcon_level: 1, data: [1] }).value, 'DOUGHCON 1 · Cocked pistol');
+  assert.strictEqual(M.pizzaRow({ success: true, data: [], data_freshness: 'old' }).status, 'gray');          // their outage
+  assert.strictEqual(M.pizzaRow({ success: true, defcon_level: 4, data: [], data_freshness: 'old' }).status, 'gray');
+  assert.strictEqual(M.pizzaRow({ defcon_level: 7 }).status, 'gray');
+  assert.strictEqual(M.pizzaRow({ success: false, defcon_level: 5 }).status, 'gray');
+  assert.strictEqual(M.pizzaRow(null).short, 'n/a');
 });

@@ -71,6 +71,7 @@ The Weather card shows the Storm Prediction Center's severe-weather outlook (tod
 | DFW airport | FAA NAS status (nasstatus.faa.gov) | no delays / arrival-departure delays or closure / ground stop or delay program |
 | UV index (open weather city) | Open-Meteo forecast (today's max; tomorrow's after 5 PM) | max < 6 / 6–7 / 8+ |
 | SPY | Yahoo Finance chart data (Stooq daily CSV as fallback), delayed | up or down < 1% / down 1–2.5% / down > 2.5% on the day |
+| Pentagon Pizza Index ("Pizza" pill) | pizzint.watch `/api/dashboard-data` (their terms allow their API endpoints with reasonable rate limiting; page scraping is not allowed), `defcon_level` 1–5 | DOUGHCON 4–5 / 3 / 1–2; gray when PizzINT has no fresh data |
 
 ## Shopping watches
 Monitoring tab → Shopping: paste a product link (optionally a target price). `/api/price` (signed-in only) reads the price from the page's schema.org Product data, then price meta tags, then Shopify's product JSON. Prices are re-checked every 3 hours while the page is open on any device; the list (with first, lowest and current price) syncs like your links. Green = at or below target, yellow = below the price when added, gray = out of stock or the store blocked the check. Home shows only the green/yellow ones.
