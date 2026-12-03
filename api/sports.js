@@ -2,11 +2,24 @@
 const TEAMS = require('../lib/teams');
 const { summarize } = require('../lib/sports');
 
-async function one(cfg) {
-  const url = `https://site.api.espn.com/apis/site/v2/sports/${cfg.sport}/${cfg.league}/teams/${cfg.id}/schedule`;
+async function get(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('ESPN ' + r.status);
-  const s = summarize(await r.json(), cfg);
+  return r.json();
+}
+
+async function one(cfg) {
+  const url = `https://site.api.espn.com/apis/site/v2/sports/${cfg.sport}/${cfg.league}/teams/${cfg.id}/schedule`;
+  // ESPN's soccer schedule lists only past results; upcoming matches need ?fixture=true. Fetch both and merge.
+  const [json, fixtures] = await Promise.all([
+    get(url),
+    cfg.sport === 'soccer' ? get(url + '?fixture=true').catch(() => null) : null,
+  ]);
+  if (fixtures && Array.isArray(fixtures.events)) {
+    const seen = new Set((json.events || []).map((e) => e.id).filter(Boolean));
+    json.events = [...(json.events || []), ...fixtures.events.filter((e) => !e.id || !seen.has(e.id))];
+  }
+  const s = summarize(json, cfg);
   if (!s.team.includes(cfg.expect)) throw new Error(`Team id ${cfg.id} is "${s.team}", expected ${cfg.expect}`);
   return s;
 }

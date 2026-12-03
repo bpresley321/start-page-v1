@@ -239,6 +239,7 @@ body.on-mon #btn-add,body.on-mon #btn-edit{display:none}
 .cal-key span{display:inline-flex;align-items:center;gap:4px}
 .cal-key .bad{color:var(--warn)}
 .team:last-child{border:0}
+.team.today{background:var(--accent-soft);margin:0 -10px;padding:5px 10px;border-left:3px solid var(--accent);padding-left:7px}
 .tl{color:var(--muted);font-variant-numeric:tabular-nums}
 .res{color:var(--muted)}.res.rW{color:var(--accent)}.res.rL{color:var(--warn)}
 .sc{color:var(--ink)}
@@ -653,7 +654,9 @@ function teamRow(t){
   if(t.live) out+=`<div class="tl"><span class="pill">LIVE</span> ${vs(t.live)} <b class="sc">${t.live.us??''}–${t.live.them??''}</b> ${esc(t.live.detail)}</div>`;
   if(t.last) out+=`<div class="tl">Last: <b class="res r${t.last.result||''}">${t.last.result||''}</b> ${t.last.us??''}–${t.last.them??''} ${vs(t.last)} · ${dayOf(t.last.date)}</div>`;
   out+=t.next?`<div class="tl">Next: ${vs(t.next)} · ${when(t.next.date)}</div>`:`<div class="tl">${t.live?'':'No game scheduled'}</div>`;
-  return `<div class="team"><b>${esc(t.label)}</b>${out}</div>`;
+  const isToday=g=>g&&g.date&&new Date(g.date).toDateString()===new Date().toDateString();
+  const today=t.live||isToday(t.next)||isToday(t.last);
+  return `<div class="team${today?' today':''}"${today?' title="Plays today"':''}><b>${esc(t.label)}</b>${out}</div>`;
 }
 const CAL_COLORS=['#2f7de1','#d64545','#8e5bd6','#e08a1e','#1f9d74','#c2459c','#5b6b7d','#b5891b','#2aa3b8'];
 function lkey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }

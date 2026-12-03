@@ -115,3 +115,22 @@ test('news: Techmeme feed (RSS with HTML descriptions) parses', async () => {
   assert.strictEqual(res.code, 200);
   assert.deepStrictEqual(res.body.items.map((i) => i.title), ['Apple announces new chips for its Mac lineup', 'Startup raises $50M & more']);
 });
+
+test('sports: soccer merges ESPN results with ?fixture=true upcoming matches', async () => {
+  const ev = (id, date, state, uid) => ({ id, date, competitions: [{ date, status: { type: { state } }, competitors: [{ homeAway: 'home', team: { id: String(uid), shortDisplayName: 'Us' }, score: state === 'post' ? '2' : undefined }, { homeAway: 'away', team: { id: '999', shortDisplayName: state === 'post' ? 'Old' : 'Fulham' }, score: state === 'post' ? '1' : undefined }] }] });
+  const urls = [];
+  global.fetch = async (u) => {
+    urls.push(u);
+    const id = Number(u.match(/teams\/(\d+)/)[1]);
+    const names = { 239: 'Baylor Bears', 367: 'Tottenham Hotspur', 13: 'Texas Rangers', 9: 'Dallas Stars', 6: 'Dallas Mavericks' };
+    const events = id === 367 && u.includes('fixture=true') ? [ev('b', '2026-12-03T20:00Z', 'pre', id)] : [ev('a', '2026-11-28T15:00Z', 'post', id)];
+    return { ok: true, json: async () => ({ team: { displayName: names[id] }, events }) };
+  };
+  const res = mkRes();
+  await require('../api/sports')({ url: '/api/sports' }, res);
+  const spurs = res.body.teams.find((t) => t.key === 'spurs');
+  assert.strictEqual(spurs.next.opp, 'Fulham');
+  assert.strictEqual(spurs.last.opp, 'Old');
+  assert.ok(urls.some((u) => u.includes('/soccer/') && u.endsWith('?fixture=true')));
+  assert.ok(!urls.some((u) => !u.includes('/soccer/') && u.includes('fixture')));
+});
