@@ -109,3 +109,5 @@ Aspirational goals, one line each, saved and synced with the rest of the page (`
 - **Dollars** / **Number** goals show a bar toward a target. Tap the amount to type a new total.
 - The small "12d" is days since the goal last moved. A goal with a "why" line shows it when you tap its name.
 - When a goal is complete a **Mark done** button appears; done goals leave the list and are counted in the header. In Edit mode you can add, rename, change the type or steps, set the target, reorder, reopen or delete goals.
+
+The second box in the This week row is **Top goal**: the first open goal on the Goals card (reorder in Edit mode to change it), with its dots or bar. Tasks done now sits as the third line of the This week box.

@@ -283,8 +283,15 @@ button.g-t{cursor:pointer;text-decoration:underline dotted var(--muted);text-und
 .wk h3{margin:0 0 3px;font-size:.78em;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .wk-line{display:flex;align-items:baseline;gap:5px;white-space:nowrap;font-size:.92em}.wk-line b{font-size:1.15em}
 .wk-mi{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
-.wk-big{display:flex;align-items:baseline;gap:6px}.wk-big b{font-size:1.9em;line-height:1.1;color:var(--accent)}.wk-big span{color:var(--muted);font-size:.88em}
 .wk-msg{font-size:.86em;color:var(--muted)}.wk-msg a{color:var(--accent);font-weight:600}
+.wk-goal{display:flex;flex-direction:column;gap:3px;text-decoration:none;color:var(--ink)}
+.wk-goal:hover{border-color:var(--accent)}
+.wk-gt{font-weight:600;font-size:.92em;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wk-dots{display:flex;align-items:center;gap:3px}
+.wk-dots i{flex:none;width:8px;height:8px;box-sizing:border-box;border-radius:50%;border:2px solid var(--line)}
+.wk-dots i.on{background:var(--accent);border-color:var(--accent)}.wk-dots i.next{border-color:var(--accent)}
+.wk-dots span{margin-left:3px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82em;color:var(--accent);font-weight:600}
+.wk-gnum{display:flex;align-items:center;gap:6px}.wk-gnum span{flex:none;font-size:.85em;color:var(--muted);font-variant-numeric:tabular-nums}
 .cyc .up{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;align-items:baseline;font-size:.9em;margin-bottom:4px}
 .cyc .up .d{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cyc .up .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -780,10 +787,27 @@ function weekRow(){
   else if(w.error) strava=`<div class="wk-msg">${esc(w.error)}</div>`;
   else strava=`<div class="wk-line"><span aria-hidden="true">🚴</span><b>${w.rides}</b> ${w.rides===1?'ride':'rides'}<span class="wk-mi">${w.rideMiles} mi</span></div><div class="wk-line"><span aria-hidden="true">🏃</span><b>${w.runs}</b> ${w.runs===1?'run':'runs'}<span class="wk-mi">${w.runMiles} mi</span></div>`;
   const since=weekStartLocal(), done=(S.doneLog||[]).filter(x=>x.at>=since).length;
+  const tasks=`<div class="wk-line"><span aria-hidden="true">✅</span><b>${done}</b> ${done===1?'task':'tasks'} done</div>`;
   return `<div class="wk-row">
-    <section class="card wk" aria-labelledby="h-wk1"><h3 id="h-wk1">This week</h3>${strava}</section>
-    <section class="card wk" aria-labelledby="h-wk2"><h3 id="h-wk2">Tasks done</h3><div class="wk-big"><b>${done}</b><span>this week</span></div></section>
+    <section class="card wk" aria-labelledby="h-wk1"><h3 id="h-wk1">This week</h3>${strava}${tasks}</section>
+    ${topGoalBox()}
   </div>`;
+}
+// Top goal: the first open goal on the Goals card (reorder there in Edit mode to change it).
+function shortVal(n,kind){ n=+n||0; const v=n>=1e6?+(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n>=1e3?+(n/1e3).toFixed(1)+'k':String(Math.round(n)); return (kind==='usd'?'$':'')+v; }
+function topGoalBox(){
+  const g=(S.goals||[]).find(x=>!x.done);
+  const head='<h3 id="h-wk2">Top goal</h3>';
+  if(!g) return `<a class="card wk wk-goal" href="#h-goals" aria-labelledby="h-wk2">${head}<div class="wk-msg">No goals yet</div></a>`;
+  let prog;
+  if(g.kind==='steps'){
+    const st=goalSteps(g), at=Math.min(g.at||0,st.length);
+    prog=`<div class="wk-dots" aria-label="${at} of ${st.length} steps">${st.map((x,j)=>`<i class="${j<at?'on':j===at?'next':''}"></i>`).join('')}<span>${at>=st.length?'Done!':esc(st[at])}</span></div>`;
+  } else {
+    const cur=+g.cur||0, tgt=+g.target||0;
+    prog=`<div class="wk-gnum"><div class="bar"><i style="width:${tgt?Math.min(100,cur/tgt*100):0}%"></i></div><span>${shortVal(cur,g.kind)}${tgt?' / '+shortVal(tgt,g.kind):''}</span></div>`;
+  }
+  return `<a class="card wk wk-goal" href="#h-goals" aria-labelledby="h-wk2" title="${esc(g.t)}">${head}<div class="wk-gt">${esc(g.t)}</div>${prog}</a>`;
 }
 async function loadWeek(){
   if(!auth.signedIn) return;
