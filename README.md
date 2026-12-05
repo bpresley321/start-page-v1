@@ -102,3 +102,10 @@ page only receives grouped route summaries. Actions live in `api/rides.js` (`str
 
 ## This week row (Home, top of column 4)
 Two half-width boxes. **This week**: rides and runs since Monday 00:00 Central with miles, from `/api/rides?action=strava-week` (a read-only action added next to Frenwind's Strava actions; it reuses Frenwind's stored Strava connection, counts private activities too, cached 15 minutes). **Tasks done**: tasks checked off since Monday, from `doneLog` in the synced data (unchecking removes the count; deleting a checked task keeps it).
+
+## Goals card (Home, column 1 under Tasks)
+Aspirational goals, one line each, saved and synced with the rest of the page (`goals` in the saved data).
+- **Steps** goals show a ladder of dots (default: Idea → Built → Shared → First user → First $). Tap the next dot to fill it; tap the last filled dot to undo.
+- **Dollars** / **Number** goals show a bar toward a target. Tap the amount to type a new total.
+- The small "12d" is days since the goal last moved. A goal with a "why" line shows it when you tap its name.
+- When a goal is complete a **Mark done** button appears; done goals leave the list and are counted in the header. In Edit mode you can add, rename, change the type or steps, set the target, reorder, reopen or delete goals.

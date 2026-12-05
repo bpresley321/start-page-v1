@@ -239,6 +239,37 @@ body.on-mon #btn-add,body.on-mon #btn-edit{display:none}
 .cal-key span{display:inline-flex;align-items:center;gap:4px}
 .cal-key .bad{color:var(--warn)}
 .team:last-child{border:0}
+/* goals */
+.goal{padding:5px 0}
+.goal+.goal{border-top:1px solid var(--line)}
+.g-view{display:flex;flex-direction:column;gap:4px}
+.g-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.g-t{font:600 1em var(--body);color:var(--ink);text-align:left;background:none;border:0;padding:0;min-width:0;overflow-wrap:anywhere}
+button.g-t{cursor:pointer;text-decoration:underline dotted var(--muted);text-underline-offset:3px}
+.g-age{flex:none;color:var(--muted);font-size:.85em;font-variant-numeric:tabular-nums}
+.g-why{color:var(--muted);font-size:.92em}
+.g-ladder{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.g-step{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;background:none;border:0;padding:2px 0;cursor:pointer;color:var(--muted);font:inherit;font-size:.8em}
+.g-step::before{content:'';position:absolute;top:6px;right:50%;width:100%;height:2px;background:var(--line)}
+.g-step:first-child::before{display:none}
+.g-step i{position:relative;z-index:1;width:10px;height:10px;box-sizing:border-box;border-radius:50%;border:2px solid var(--line);background:var(--panel)}
+.g-step span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-step.on i{background:var(--accent);border-color:var(--accent)}
+.g-step.on::before,.g-step.next::before{background:var(--accent)}
+.g-step.next::before{opacity:.35}
+.g-step.next i{border-color:var(--accent)}
+.g-step.next span{color:var(--accent);font-weight:600}
+.g-num{display:flex;align-items:center;gap:8px}
+.g-amt{flex:none;background:none;border:0;padding:2px 0;font:inherit;color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+.g-amt b{color:var(--ink)}
+.g-amt-f{display:flex;gap:4px;flex:none}
+.g-amt-f input{width:6.5em}
+.g-fin{align-self:flex-start}
+.g-done .g-edit input[data-f="t"]{text-decoration:line-through}
+.editing .g-edit{display:flex!important;flex-direction:column;gap:4px}
+.g-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.g-row input{flex:1;min-width:8em}
+.g-add{margin-top:6px}
 .team.today{background:var(--accent-soft);margin:0 -10px;padding:5px 10px;border-left:3px solid var(--accent);padding-left:7px}
 .tl{color:var(--muted);font-variant-numeric:tabular-nums}
 .res{color:var(--muted)}.res.rW{color:var(--accent)}.res.rL{color:var(--warn)}
@@ -382,11 +413,14 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function L(t,u){return {id:uid(),t,u};}
 const NEWS=[['nyt','New York Times'],['techmeme','Techmeme'],['txtribune','Texas Tribune'],['fwreport','Fort Worth Report']];
 const NEWS_LIMIT=5;
+const GOAL_STEPS=['Idea','Built','Shared','First user','First $'];
 
 function defaults(){
   return {
     city:'Fort Worth, TX', size:'small', name:'Ben', m1:true, m2:true, m3:true, m4:true, m5:true, m6:true, m7:true, m8:true,
     tasks:[{id:uid(),t:'Find birth certificates',done:false}],
+    goals:[{id:uid(),t:'Someone pays for an AI product I made',kind:'steps',steps:GOAL_STEPS.slice(),at:0,moved:Date.now(),why:''},
+           {id:uid(),t:'Income from a project',kind:'usd',cur:0,target:0,moved:Date.now(),why:''}],
     shop:[],
     header:'apod', uq:'mountains landscape',
     groups:[
@@ -587,6 +621,44 @@ function tasksCard(){
   ${d?`<button class="btn sm" data-act="cleardone" type="button" style="margin-top:6px">Clear completed</button>`:''}
   </section>`;
 }
+/* ---------- goals: a ladder of steps, or a number toward a target ---------- */
+let goalAmt=null, goalOpen=null;   // goal whose amount is being typed; goal whose "why" is showing
+function goalVal(n,kind){ const v=Math.round(+n||0).toLocaleString('en-US'); return kind==='usd'?'$'+v:v; }
+function sinceMoved(at){ if(!at) return ''; const d=Math.floor((Date.now()-at)/864e5); return d<1?'today':d+'d'; }
+function goalSteps(g){ return g.steps&&g.steps.length?g.steps:GOAL_STEPS; }
+function goalRow(g,i,list){
+  const id=g.id, t=esc(g.t);
+  const title=g.why?`<button type="button" class="g-t" data-act="goal-why" data-id="${id}" aria-expanded="${goalOpen===id}" title="Show why">${t}</button>`:`<b class="g-t">${t}</b>`;
+  let body='', complete=false;
+  if(g.kind==='steps'){
+    const st=goalSteps(g), at=Math.min(g.at||0,st.length); complete=at>=st.length;
+    body=`<div class="g-ladder" style="--n:${st.length}">${st.map((x,j)=>`<button type="button" class="g-step${j<at?' on':''}${j===at?' next':''}" data-act="goal-step" data-id="${id}" data-i="${j}" aria-pressed="${j<at}" aria-label="${esc(x)}${j<at?', reached':''}" title="${esc(x)}"><i></i><span>${esc(x)}</span></button>`).join('')}</div>`;
+  } else {
+    const cur=+g.cur||0, tgt=+g.target||0; complete=tgt>0&&cur>=tgt;
+    const amt=goalAmt===id
+      ?`<form class="g-amt-f" data-form="goalnum" data-id="${id}"><input id="goal-amt" inputmode="decimal" value="${cur}" aria-label="Current amount for ${t}" autocomplete="off"><button class="btn sm pri" type="submit">Save</button></form>`
+      :`<button type="button" class="g-amt" data-act="goal-amt" data-id="${id}" title="Tap to update"><b>${goalVal(cur,g.kind)}</b> / ${tgt?goalVal(tgt,g.kind):'set a target in Edit'}</button>`;
+    body=`<div class="g-num"><div class="bar"><i style="width:${tgt?Math.min(100,cur/tgt*100):0}%"></i></div>${amt}</div>`;
+  }
+  const view=`<div class="view-only g-view"><div class="g-top">${title}<span class="g-age" title="Days since this goal last moved">${sinceMoved(g.moved)}</span></div>
+    ${g.why&&goalOpen===id?`<div class="g-why">${esc(g.why)}</div>`:''}${body}
+    ${complete?`<button class="btn sm g-fin" data-act="goal-done" data-id="${id}" type="button">Mark done</button>`:''}</div>`;
+  const f=(k,v,lbl,extra='')=>`<input data-act="goal-f" data-f="${k}" data-id="${id}" value="${esc(v??'')}" aria-label="${lbl}" placeholder="${lbl}" autocomplete="off"${extra}>`;
+  const edit=`<div class="edit-only g-edit">
+    <div class="g-row">${f('t',g.t,'Goal')}<select data-act="goal-f" data-f="kind" data-id="${id}" aria-label="Goal type">${[['steps','Steps'],['usd','Dollars'],['count','Number']].map(([v,n])=>`<option value="${v}"${(g.kind||'steps')===v?' selected':''}>${n}</option>`).join('')}</select></div>
+    ${g.kind==='steps'?f('steps',goalSteps(g).join(', '),'Steps, separated by commas'):f('target',g.target||'','Target',' inputmode="decimal"')}
+    ${f('why',g.why,'Why it matters (optional)')}
+    <div class="g-row">${g.done?`<span class="g-age">Done ${new Date(g.done).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span><button class="btn sm" data-act="goal-reopen" data-id="${id}" type="button">Reopen</button>`:`<button class="btn sm" data-act="goal-done" data-id="${id}" type="button">Mark done</button>`}
+      <button class="btn sm" data-act="goal-up" data-id="${id}" type="button" ${i===0?'disabled':''}>Move up</button><button class="btn sm" data-act="goal-down" data-id="${id}" type="button" ${i===list.length-1?'disabled':''}>Move down</button>
+      <button class="btn sm danger" data-act="goal-del" data-id="${id}" type="button">Delete</button></div></div>`;
+  return `<div class="goal${g.done?' g-done':''}">${view}${edit}</div>`;
+}
+function goalsCard(){
+  const all=S.goals||[], open=all.filter(g=>!g.done), done=all.length-open.length, list=editing?all:open;
+  const head=`<h2 id="h-goals">Goals${done?`<span class="tag" title="Goals reached">${done} done</span>`:''}</h2>`;
+  const add=`<form class="add edit-only flex g-add" data-form="goal"><input name="t" id="newgoal" placeholder="New goal" aria-label="New goal" autocomplete="off"><select name="kind" aria-label="Goal type"><option value="steps">Steps</option><option value="usd">Dollars</option><option value="count">Number</option></select><button class="btn pri" type="submit">Add</button></form>`;
+  return `<section class="card" aria-labelledby="h-goals">${head}${list.map(goalRow).join('')||`<div class="empty view-only">${done?'All goals reached. ':''}Tap Edit to add a goal.</div>`}${add}</section>`;
+}
 function stormRow(st){
   if(!st) return '';
   const chip=(day,r)=>{
@@ -783,7 +855,7 @@ function render(){
   const c4=byCol(4);
   // The camera card lives in #cam-host and is never re-rendered, so the video is not restarted by data refreshes.
   $('#c1-top').innerHTML=`${byCol(1)}${weatherCard()}${monCard()}${shopCard()}`;
-  $('#c1-bottom').innerHTML=tasksCard();
+  $('#c1-bottom').innerHTML=tasksCard()+goalsCard();
   $('#c2').innerHTML=`${byCol(2)}${NEWS.map(n=>newsCard(n[0],n[1])).join('')}`;
   $('#c3').innerHTML=byCol(3);
   renderShop();
@@ -1055,6 +1127,17 @@ root.addEventListener('click',e=>{
   else if(act==='retry-sports'){ loadSports(); return; }
   else if(act==='retry-cyc'){ cache.cyc=null; render(); loadCycling(); return; }
   else if(act==='retry-cal'){ cache.cal=null; render(); loadCalendar(); return; }
+  else if(act.startsWith('goal-')){
+    const gs=S.goals||(S.goals=[]), go=gs.find(x=>x.id===b.dataset.id); if(!go) return;
+    if(act==='goal-why'){ goalOpen=goalOpen===go.id?null:go.id; render(); return; }
+    if(act==='goal-amt'){ goalAmt=go.id; render(); const i=$('#goal-amt'); if(i){ i.focus(); i.select(); } return; }
+    if(act==='goal-step'){ const j=+b.dataset.i; go.at=(go.at||0)===j+1?j:j+1; go.moved=Date.now(); }
+    else if(act==='goal-done'){ go.done=Date.now(); goalAmt=null; }
+    else if(act==='goal-reopen'){ go.done=null; go.moved=Date.now(); }
+    else if(act==='goal-up'||act==='goal-down'){ const i=gs.indexOf(go), j=act==='goal-up'?i-1:i+1; if(j<0||j>=gs.length) return; [gs[i],gs[j]]=[gs[j],gs[i]]; }
+    else if(act==='goal-del'){ if(b.dataset.armed!=='1'){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; } S.goals=gs.filter(x=>x!==go); }
+    else return;
+  }
   else if(act==='delgroup'){
     if(b.dataset.armed!=='1'){ b.dataset.armed='1'; b.textContent='Tap again to delete'; return; }
     S.groups=S.groups.filter(x=>x!==g);
@@ -1065,11 +1148,31 @@ root.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.act==='rename'){ const g=findGroup(el.dataset.g); g.name=el.value.trim()||g.name; save(); }
   if(el.dataset.act==='col'){ findGroup(el.dataset.g).col=+el.value; save(); render(); }
+  if(el.dataset.act==='goal-f'){
+    const go=(S.goals||[]).find(x=>x.id===el.dataset.id); if(!go) return;
+    const k=el.dataset.f, v=el.value.trim();
+    if(k==='t') go.t=v||go.t;
+    else if(k==='why') go.why=v;
+    else if(k==='target'){ const n=+v.replace(/[$,\s]/g,''); go.target=n>0?n:0; }
+    else if(k==='steps'){ const st=v.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8); go.steps=st.length?st:GOAL_STEPS.slice(); go.at=Math.min(go.at||0,go.steps.length); }
+    else if(k==='kind'){ go.kind=v; if(v==='steps'){ go.steps=go.steps||GOAL_STEPS.slice(); go.at=go.at||0; } else { go.cur=go.cur||0; go.target=go.target||0; } }
+    save(); if(k==='kind'||k==='steps') render();
+  }
 });
 root.addEventListener('submit',e=>{
   e.preventDefault();
   const f=e.target, kind=f.dataset.form;
   if(kind==='task'){ const v=f.querySelector('input').value.trim(); if(!v) return; S.tasks.unshift({id:uid(),t:v,done:false}); }
+  else if(kind==='goal'){
+    const v=f.elements.t.value.trim(); if(!v) return; const k=f.elements.kind.value;
+    (S.goals||(S.goals=[])).push(k==='steps'?{id:uid(),t:v,kind:k,steps:GOAL_STEPS.slice(),at:0,moved:Date.now(),why:''}:{id:uid(),t:v,kind:k,cur:0,target:0,moved:Date.now(),why:''});
+  }
+  else if(kind==='goalnum'){
+    const go=(S.goals||[]).find(x=>x.id===f.dataset.id), inp=f.querySelector('input'), n=+inp.value.replace(/[$,\s]/g,'');
+    if(!inp.value.trim()||!Number.isFinite(n)||n<0){ inp.setCustomValidity('Enter a number'); inp.reportValidity(); inp.setCustomValidity(''); return; }
+    if(go&&go.cur!==n){ go.cur=n; go.moved=Date.now(); }
+    goalAmt=null;
+  }
   else if(kind==='group'){ const v=f.querySelector('input').value.trim(); if(!v) return; S.groups.push({id:uid(),name:v,col:4,links:[]}); }
   else if(kind==='city'){
     const v=f.querySelector('input').value.trim(); if(!v) return;
@@ -1085,8 +1188,10 @@ root.addEventListener('submit',e=>{
   } else return;
   save(); render();
   if(kind==='task') $('#newtask').focus();
+  if(kind==='goal') $('#newgoal').focus();
 });
-$('#btn-edit').onclick=()=>{ editing=!editing; render(); };
+root.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.id==='goal-amt'){ goalAmt=null; render(); } });
+$('#btn-edit').onclick=()=>{ editing=!editing; goalAmt=null; render(); };
 
 /* quick add */
 function open(id){ $(id).classList.add('open'); }
