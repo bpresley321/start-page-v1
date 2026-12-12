@@ -149,6 +149,7 @@ input[type=text],input[type=search],input:not([type]),select,textarea{padding:6p
 .forecast{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;text-align:center;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
 .forecast div{display:flex;flex-direction:column;gap:1px;align-items:center}
 .forecast b{color:var(--ink);font-variant-numeric:tabular-nums}.forecast small{font-size:.82em}
+.tag:empty{display:none}
 .tag{text-decoration:none;font:500 10.5px var(--body);color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:99px}
 
 /* news */
@@ -182,6 +183,12 @@ body.locked .gate{display:flex}body.locked #app,body.locked #mon,body.locked #ri
 .shop-add #shop-url{flex:1 1 220px;min-width:0}
 .shop-target{display:inline-flex;align-items:center;gap:3px;color:var(--muted)}
 .shop-target input{width:72px}
+#pkg-no{flex:1 1 210px;min-width:0}#pkg-label{flex:1 1 120px;min-width:0}
+.pkg-item .meta .pk-out{color:var(--accent);font-weight:700}.pkg-item .meta .pk-bad{color:#b45309;font-weight:700}
+.pkg-item .ctag{font-size:.72em;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:1px}
+.pkg-item.done{opacity:.6}
+.pk-dot-out{background:var(--accent)}.pk-dot-bad{background:#d97706}.pk-dot-done{background:#9aa5ae}.pk-dot-go{background:transparent;border:2px solid var(--accent);box-sizing:border-box}.pk-dot-wait{background:transparent;border:2px solid #9aa5ae;box-sizing:border-box}
+.stk-pkg{background:var(--accent-soft);color:var(--ink)}.stk-pkgbad{background:rgba(217,119,6,.15);border-color:rgba(217,119,6,.5);color:var(--ink)}.stk-pkgdone{background:var(--accent-soft);opacity:.65}
 .shop-msg{font-size:.88em;color:var(--muted);min-height:1.2em;margin:4px 0 2px}
 .shop-item{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 9px;align-items:baseline;padding:8px 2px;border-top:1px solid var(--line)}
 .shop-item .dot{width:10px;height:10px;border-radius:50%;align-self:center}
@@ -365,6 +372,15 @@ button.g-t{cursor:pointer;text-decoration:underline dotted var(--muted);text-und
     <div class="shop-msg" id="shop-msg" role="status"></div>
     <div id="shop-list"></div>
   </section>
+  <section class="card" aria-labelledby="h-pkg"><h2 id="h-pkg">Packages<span class="tag" id="pkg-when"></span></h2>
+    <form class="shop-add" id="pkg-form">
+      <input id="pkg-no" placeholder="Tracking number (UPS, FedEx, USPS…)" aria-label="Tracking number" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <input id="pkg-label" placeholder="Label (optional)" aria-label="Label (optional)" autocomplete="off">
+      <button class="btn pri" type="submit">Track</button>
+    </form>
+    <div class="shop-msg" id="pkg-msg" role="status"></div>
+    <div id="pkg-list"></div>
+  </section>
   </div>
 </main></div>
 <div class="wrap" id="rides" hidden><iframe id="rides-frame" title="Frenwind: pick a ride by the wind"></iframe></div>
@@ -524,7 +540,7 @@ async function checkAuth(){
   }catch(e){ pull(); return; }   // offline or no server: keep working from this device's copy
   if(auth.configured){
     if(pass) dropPass();          // the passcode is retired once Google sign-in is on
-    if(auth.signedIn){ lock(false); syncMsg='Sync is on.'; pull().then(()=>checkShop()); loadCalendar(); loadWeek(); }
+    if(auth.signedIn){ lock(false); syncMsg='Sync is on.'; pull().then(()=>{ checkShop(); loadPkgs(); }); loadCalendar(); loadWeek(); }
     else lock(true,SIGNIN_MSG[m]||'');
   } else pull();
 }
@@ -572,7 +588,7 @@ async function push(){
   if(again){ again=false; push(); }
 }
 function queuePush(){ if(!syncOn()) return; clearTimeout(pushTimer); pushTimer=setTimeout(push,800); }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ pull().then(()=>checkShop()); } });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ pull().then(()=>{ checkShop(); if(Date.now()-pkgAt>PKG_EVERY) loadPkgs(); }); } });
 
 /* ---------- helpers ---------- */
 function normUrl(u){
@@ -618,6 +634,11 @@ function ago(iso){ if(!iso) return ''; const m=Math.round((Date.now()-new Date(i
 /* ---------- cards ---------- */
 let headerMode=null, photoSeq=0, photoShown=0;   // header photo: which mode, and which load is newest
 const cache={weather:null,wx:{},news:{},sports:null,cal:null,snow:null,mon:null,cyc:null,week:null};
+// packages (see the packages section)
+const CARRIER={ups:'UPS',usps:'USPS',fedex:'FedEx'}, PKG_EVERY=30*60e3;
+let pkgAt=0, pkgBusy=false, pkgNote='';
+cache.pkgs={}; cache.pkgErr={};
+try{ cache.pkgs=JSON.parse(localStorage.getItem('startpage-pkgs')||'{}')||{}; }catch(e){}
 let addingCity=false;
 function tasksCard(){
   const d=S.tasks.filter(t=>t.done).length, n=S.tasks.length;
@@ -882,7 +903,7 @@ function render(){
   $('#c1-bottom').innerHTML=tasksCard()+goalsCard();
   $('#c2').innerHTML=`${byCol(2)}${NEWS.map(n=>newsCard(n[0],n[1])).join('')}`;
   $('#c3').innerHTML=byCol(3);
-  renderShop();
+  renderShop(); renderPkgs();
   $('#c4').innerHTML=`${weekRow()}${calendarCard()}${cyclingCard()}${sportsCard()}${c4}${addGroup}`;
   const bar=document.querySelector('.wtabs'), on=bar&&bar.querySelector('.wtab.on');
   if(on) bar.scrollLeft=Math.max(0,on.offsetLeft-bar.offsetLeft-bar.clientWidth/2+on.offsetWidth/2);
@@ -934,12 +955,13 @@ function nameFromUrl(u){
 const itemName=it=>it.name||nameFromUrl(it.url);
 function shortName(n){ n=String(n||'').replace(/\s*[|–-]\s*(REI|REI Co-op|Backcountry|Amazon\.com).*$/i,'').replace(/\s+-\s+(Men|Women|Kids)'?s.*$/i,''); if(n.length<=18) return n; const cut=n.slice(0,18); return (cut.includes(' ')?cut.slice(0,cut.lastIndexOf(' ')):cut).trim()+'…'; }
 function shopCard(){
-  const items=S.shop||[]; if(!items.length) return '';
+  const items=S.shop||[], pk=pkgStickers();
+  if(!items.length) return pk?`<a class="card stickers" href="#monitoring" aria-label="Packages. Open the Monitoring tab for details.">${pk}<span class="stk-go" aria-hidden="true">›</span></a>`:'';
   const deals=items.filter(it=>['green','yellow'].includes(shopStatus(it))).sort((a,b)=>(shopStatus(a)==='green'?0:1)-(shopStatus(b)==='green'?0:1));
   const rest=items.length-deals.length;
   const st=deals.map(it=>{const s=shopStatus(it);return `<span class="stk stk-${s}" title="${esc(itemName(it)+(it.target?' · target '+money(it.target):'')+(s==='yellow'?' · down from '+money(it.first):''))}"><i class="dot st-${s}"></i>${esc(shortName(itemName(it)))} <b>${money(it.price)}</b></span>`;}).join('');
   const tail=deals.length?(rest?`<span class="stk-msg">+${rest} watched</span>`:''):`<span class="stk-msg">Shopping: ${items.length} watched · no deals right now</span>`;
-  return `<a class="card stickers" href="#monitoring" aria-label="Shopping watches. Open the Monitoring tab for details.">${st}${tail}<span class="stk-go" aria-hidden="true">›</span></a>`;
+  return `<a class="card stickers" href="#monitoring" aria-label="Shopping watches. Open the Monitoring tab for details.">${pk}${st}${tail}<span class="stk-go" aria-hidden="true">›</span></a>`;
 }
 function renderShop(){
   const box=$('#shop-list'); if(!box) return;
@@ -1044,6 +1066,99 @@ function monCard(){
   else inner=d.rows.map(r=>`<span class="stk stk-${r.status}" title="${esc(r.title+': '+r.value)}"><i class="dot st-${r.status}"></i>${esc(r.label||r.title)} <b>${esc(r.short||r.value)}</b></span>`).join('');
   return `<a class="card stickers" href="#monitoring" aria-label="Monitoring summary. Open the Monitoring tab for details.">${inner}<span class="stk-go" aria-hidden="true">›</span></a>`;
 }
+/* ---------- packages (Monitoring tab; Home shows a pill only when one is out for delivery) ---------- */
+// S.pkgs: [{id,no,label,carrier,added,delivered}] (synced). Statuses come from /api/price?pkgs= (Track123, cached 2 h on the server).
+const cleanNo=n=>String(n||'').replace(/[\s-]/g,'').toUpperCase();
+function guessCarrier(no){
+  no=cleanNo(no);
+  if(/^1Z[0-9A-Z]{16}$/.test(no)) return 'ups';
+  if(/^(9[1-5]\d{18,24}|420\d{5}9[1-5]\d{18,24}|[A-Z]{2}\d{9}US|82\d{8})$/.test(no)) return 'usps';
+  if(/^(\d{12}|\d{15}|\d{20}|\d{22})$/.test(no)) return 'fedex';
+  return '';
+}
+function pkgCarrier(p){ const s=cache.pkgs[p.no]; return (s&&s.carrier)||p.carrier||''; }
+function pkgLink(p){
+  const n=encodeURIComponent(p.no), c=pkgCarrier(p);
+  return c==='ups'?'https://www.ups.com/track?tracknum='+n:c==='usps'?'https://tools.usps.com/go/TrackConfirmAction?tLabels='+n:c==='fedex'?'https://www.fedex.com/fedextrack/?trknbr='+n:'https://www.google.com/search?q='+n+'+tracking';
+}
+const pkgName=p=>p.label||((CARRIER[pkgCarrier(p)]||'')+' …'+p.no.slice(-4)).trim();
+function dayWord(d,withTime){
+  if(!d||isNaN(d)) return '';
+  const t0=new Date(); t0.setHours(0,0,0,0); const days=Math.round((new Date(d).setHours(0,0,0,0)-t0)/864e5);
+  const tm=withTime?' '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(':00','').replace(' AM','a').replace(' PM','p'):'';
+  if(days===0) return 'Today'+tm; if(days===-1) return 'Yesterday'+tm; if(days===1) return 'Tomorrow';
+  return Math.abs(days)<6?d.toLocaleDateString('en-US',{weekday:'short'}):d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+}
+const localDate=s=>s?new Date(s):null;   // carrier wall time "2026-12-11T14:14:00": shown as written
+function pkgWhen(s){
+  if(!s) return '';
+  if(s.state==='delivered') return dayWord(localDate(s.deliveredAt)||localDate(s.at),true);
+  if(s.eta&&s.state!=='out') return 'Est. '+dayWord(localDate(s.eta));
+  return s.at?dayWord(new Date(s.at),true):'';
+}
+function deliveredToday(p,s){ const d=s&&s.state==='delivered'&&(localDate(s.deliveredAt)||(p.delivered&&new Date(p.delivered))); return !!d&&new Date(d).toDateString()===new Date().toDateString(); }
+function pkgStickers(){
+  const ps=S.pkgs||[]; if(!ps.length) return '';
+  const by=st=>ps.filter(p=>(cache.pkgs[p.no]||{}).state===st);
+  const out=by('out'), pick=by('pickup'), bad=by('problem'), done=ps.filter(p=>deliveredToday(p,cache.pkgs[p.no]));
+  const one=(list,cls,words)=>!list.length?'':list.length===1
+    ?`<span class="stk ${cls}" title="${esc(pkgName(list[0])+' · '+words)}">📦 <b>${esc(shortName(pkgName(list[0])))}</b> ${words}</span>`
+    :`<span class="stk ${cls}" title="${esc(list.map(pkgName).join(', '))}">📦 <b>${list.length}</b> ${words}</span>`;
+  return one(out,'stk-pkg','out for delivery')+one(pick,'stk-pkg','ready for pickup')+one(bad,'stk-pkgbad',bad.length===1?(cache.pkgs[bad[0].no].text||'problem').toLowerCase():'need attention')+one(done,'stk-pkgdone','delivered');
+}
+function renderPkgs(){
+  const box=$('#pkg-list'); if(!box) return;
+  const ps=S.pkgs||[];
+  $('#pkg-when').textContent=pkgAt?'checked '+new Date(pkgAt).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
+  if(!ps.length){ box.innerHTML=`<div class="empty">${pkgNote?esc(pkgNote):'Nothing tracked. Paste a tracking number above; when one is out for delivery it shows on Home.'}</div>`; return; }
+  const rank={out:0,pickup:1,problem:2,transit:3,info:4,pending:5,stale:6,delivered:7};
+  const sorted=[...ps].sort((a,b)=>(rank[(cache.pkgs[a.no]||{}).state]??5)-(rank[(cache.pkgs[b.no]||{}).state]??5));
+  box.innerHTML=(pkgNote?`<div class="shop-msg">${esc(pkgNote)}</div>`:'')+sorted.map(p=>{
+    const s=cache.pkgs[p.no], err=cache.pkgErr[p.no], st=s?s.state:'pending', c=pkgCarrier(p);
+    const dot={out:'out',pickup:'out',problem:'bad',delivered:'done',transit:'go',info:'go'}[st]||'wait';
+    const txt=err?`<span class="pk-bad">${esc(err)}</span>`:!s?'Checking…':`<span class="${['out','pickup'].includes(st)?'pk-out':st==='problem'?'pk-bad':''}">${esc(s.text)}</span>`+(s.where&&st!=='delivered'?'<span aria-hidden="true">·</span>'+esc(s.where):'');
+    return `<div class="shop-item pkg-item${st==='delivered'?' done':''}"><span class="dot pk-dot-${dot}"></span><a class="nm" href="${esc(pkgLink(p))}" target="_blank" rel="noopener" title="${esc((s&&s.detail?s.detail+' — ':'')+p.no)}">${esc(pkgName(p))}${c?`<span class="ctag">${CARRIER[c]||esc(c.toUpperCase())}</span>`:''}</a><span class="pr" style="font-weight:500;color:var(--muted);font-size:.86em">${esc(pkgWhen(s))}</span><span class="meta">${txt}</span><span class="ops"><button type="button" class="rm" data-pkg="rm" data-id="${p.id}" aria-label="Remove ${esc(pkgName(p))}">Remove</button></span></div>`;
+  }).join('');
+}
+async function loadPkgs(opts={}){
+  const ps=S.pkgs||[]; if(!auth.signedIn||!ps.length||pkgBusy) return;
+  const list=opts.only?ps.filter(p=>opts.only.includes(p.no)):ps;
+  pkgBusy=true;
+  try{
+    const r=await fetch('/api/price?pkgs='+list.map(p=>p.no+(p.carrier?':'+p.carrier:'')).join(',')+(opts.fresh?'&fresh=1':'')).catch(()=>null);
+    const j=r?await r.json().catch(()=>null):null;
+    if(!j||j.error){ pkgNote=j&&j.error?j.error:(r?'':"Couldn't reach the tracker"); renderPkgs(); return; }
+    pkgNote=''; Object.assign(cache.pkgs,j.results||{}); for(const p of list) delete cache.pkgErr[p.no]; Object.assign(cache.pkgErr,j.errors||{});
+    if(!opts.only) pkgAt=Date.now();
+    // Delivered: note when first seen; drop it the day after.
+    let changed=false; const t0=new Date(); t0.setHours(0,0,0,0);
+    for(const p of S.pkgs||[]){ const s=cache.pkgs[p.no]; if(s&&s.state==='delivered'&&!p.delivered){ p.delivered=Date.now(); changed=true; } }
+    const keep=(S.pkgs||[]).filter(p=>!(p.delivered&&p.delivered<t0.getTime()&&(cache.pkgs[p.no]||{}).state==='delivered'));
+    if(keep.length!==(S.pkgs||[]).length){ S.pkgs=keep; changed=true; }
+    const live={}; for(const p of S.pkgs||[]) if(cache.pkgs[p.no]) live[p.no]=cache.pkgs[p.no];
+    cache.pkgs=live; try{ localStorage.setItem('startpage-pkgs',JSON.stringify(live)); }catch(e){}
+    if(changed) save();
+    renderPkgs(); softRender();
+  } finally{ pkgBusy=false; }
+}
+$('#pkg-no').addEventListener('input',e=>{ const c=guessCarrier(e.target.value); $('#pkg-msg').textContent=c?'Looks like '+CARRIER[c]:''; });
+$('#pkg-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const msg=$('#pkg-msg'), no=cleanNo($('#pkg-no').value), label=$('#pkg-label').value.trim().slice(0,40);
+  if(!/^[A-Z0-9]{8,40}$/.test(no)){ msg.textContent='That doesn’t look like a tracking number (letters and digits only).'; return; }
+  S.pkgs=S.pkgs||[];
+  if(S.pkgs.some(p=>p.no===no)){ msg.textContent='Already tracking that one.'; return; }
+  if(S.pkgs.length>=20){ msg.textContent='That’s 20 packages. Remove one first.'; return; }
+  S.pkgs.unshift({id:uid(),no,label,carrier:guessCarrier(no)||null,added:Date.now()}); save();
+  $('#pkg-no').value=''; $('#pkg-label').value=''; msg.textContent='Added. Checking…';
+  renderPkgs(); softRender();
+  loadPkgs({only:[no],fresh:true}).then(()=>{ msg.textContent=cache.pkgErr[no]?'Added, but: '+cache.pkgErr[no]:''; });
+});
+$('#pkg-list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-pkg]'); if(!b) return;
+  if(!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent='Tap to remove'; setTimeout(()=>{ if(b.isConnected){ b.classList.remove('armed'); b.textContent='Remove'; } },4000); return; }
+  S.pkgs=(S.pkgs||[]).filter(p=>p.id!==b.dataset.id); save(); renderPkgs(); softRender();
+});
 function renderMon(){
   const d=cache.mon, box=$('#mon-rows'), badge=$('#mon-badge');
   if(!box) return;
@@ -1324,6 +1439,7 @@ setInterval(loadCalendar,10*60*1000);
 setInterval(loadSnow,15*60*1000);
 setInterval(loadCycling,3*3600*1000);
 setInterval(loadWeek,15*60*1000);
+setInterval(()=>loadPkgs(),PKG_EVERY);
 setInterval(()=>loadMonitor(true),10*60*1000);
 setInterval(()=>checkShop(),30*60*1000);
 setInterval(()=>{ loadWeather(true); NEWS.forEach(n=>loadNews(n[0])); },15*60*1000);

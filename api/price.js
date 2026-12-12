@@ -2,6 +2,7 @@
 // Price of a product page, for the Shopping watch list. Signed-in only, since it fetches pages on request.
 const A = require('../lib/auth');
 const { safeUrl, parseProduct, fromShopify, pageTitle, diagnose } = require('../lib/price');
+const P = require('../lib/packages');
 
 const HEADERS = {
   'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
@@ -37,9 +38,32 @@ async function debugReport(u, res) {
   return res.status(200).json(out);
 }
 
+// Package tracking (Monitoring tab), folded in here to stay under Vercel's function limit.
+// ?pkgs=NO[:carrier],NO… ; &fresh=1 skips the 2-hour cache ; &debug=1 returns Track123's raw reply.
+async function packages(qs, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const key = process.env.TRACK123_API_KEY;
+  if (!key) return res.status(200).json({ error: 'Package tracking is not set up (TRACK123_API_KEY)', setup: true });
+  const hints = {}, nos = [];
+  for (const part of String(qs.get('pkgs') || '').split(',')) {
+    const [n, c] = part.split(':'), no = P.clean(n);
+    if (!P.validNo(no)) continue;
+    nos.push(no);
+    if (/^(ups|usps|fedex)$/.test(c || '')) hints[no] = c;
+  }
+  if (!nos.length) return res.status(400).json({ error: 'No tracking numbers' });
+  try {
+    const out = await P.track(nos, hints, key, { fresh: !!qs.get('fresh') || !!qs.get('debug'), raw: !!qs.get('debug') });
+    return res.status(200).json({ ...out, checked: new Date().toISOString() });
+  } catch (e) {
+    return res.status(200).json({ error: "Couldn't reach the tracking service right now" });
+  }
+}
+
 module.exports = async (req, res) => {
   if (A.config() && !A.currentUser(req)) return res.status(401).json({ error: 'Sign in required', signin: true });
   const qs = new URL(req.url, 'http://x').searchParams;
+  if (qs.has('pkgs')) return packages(qs, res);
   const u = safeUrl(qs.get('url') || '');
   if (!u) return res.status(400).json({ error: 'Use a full https:// product link' });
   if (qs.get('debug')) return debugReport(u, res);

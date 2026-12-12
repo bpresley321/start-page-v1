@@ -111,3 +111,9 @@ Aspirational goals, one line each, saved and synced with the rest of the page (`
 - When a goal is complete a **Mark done** button appears; done goals leave the list and are counted in the header. In Edit mode you can add, rename, change the type or steps, set the target, reorder, reopen or delete goals.
 
 The second box in the This week row is **Top goal**: the first open goal on the Goals card (reorder in Edit mode to change it), with its dots or bar. Tasks done now sits as the third line of the This week box.
+
+## Packages (Monitoring tab; Home pill only when something is happening)
+Paste a UPS, FedEx or USPS tracking number (optional label) on the Monitoring tab. Statuses come from Track123 (free up to 50 shipments/month) through `/api/price?pkgs=…` (signed-in only, folded into the price function to stay under Vercel's 12-function limit) and are cached in Redis for 2 hours (`startpage:pkg:<no>`; registration remembered in `startpage:pkgreg:<no>`).
+- Home shows a pill in the Shopping sticker row only when a package is **out for delivery**, **ready for pickup**, has a **problem** (orange), or was **delivered today** (faded). Several at once combine ("📦 2 out for delivery").
+- Delivered packages drop off the list the next day. Tap a package to open the carrier's tracking page.
+- Setup: create a Track123 account, copy the API key (Developers › API) into Vercel as `TRACK123_API_KEY`, redeploy. `/api/price?pkgs=<number>&debug=1` shows Track123's raw reply.
