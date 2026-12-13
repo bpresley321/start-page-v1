@@ -46,3 +46,18 @@ test('snow: dial counts with a percent or other text between the number and the 
   const r = parseSnow(page);
   assert.deepStrictEqual([r.trails, r.lifts, r.new24, r.base], [{ open: 11, total: 114 }, { open: 2, total: 12 }, 0, 14]);
 });
+
+test('snow: when the whole-mountain dial is missed, area counts are added up (Dec 2026 page)', () => {
+  const html = `<p>83 open trails off 8 open lifts</p><div>Trails Open</div><div>73%Open</div>
+    <h3>Frontside</h3><p>Access via Purgatory Express #1, Engineer Double #2</p><p>33/56 Trails Open • Hours: 9am-4pm</p>
+    <h3>Columbine Beginner Area</h3><p>Access via Graduate Triple #7</p><p>3/6 Trails Open • Hours: 9am-4pm</p>
+    <h3>Backside</h3><p>Access via Hermosa Park Express #3</p><p>47/52 Trails Open • Hours: 9am-3:30pm</p>
+    <div>8 of 12</div><div>Lifts Open</div><p>3″ 24 Hr</p>`;
+  const r = parseSnow(html);
+  assert.deepStrictEqual([r.trails, r.lifts], [{ open: 83, total: 114 }, { open: 8, total: 12 }]);
+});
+
+test('snow: a single area alone is not shown as the mountain total', () => {
+  const r = parseSnow('<p>3″ 24 Hr</p><p>14″ Base Depth</p><h3>Frontside</h3><p>33/56 Trails Open</p>');
+  assert.strictEqual(r.trails, null);
+});
