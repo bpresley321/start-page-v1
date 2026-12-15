@@ -188,6 +188,7 @@ body.locked .gate{display:flex}body.locked #app,body.locked #mon,body.locked #ri
 .pkg-item .meta .pk-out{color:var(--accent);font-weight:700}.pkg-item .meta .pk-bad{color:#b45309;font-weight:700}
 .pkg-item .ctag{font-size:.72em;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:1px}
 .pkg-item.done{opacity:.6}
+.pk-ren{display:flex;gap:4px;min-width:0}.pk-ren input{flex:1;min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--accent);border-radius:6px}
 .pk-dot-out{background:var(--accent)}.pk-dot-bad{background:#d97706}.pk-dot-done{background:#9aa5ae}.pk-dot-go{background:transparent;border:2px solid var(--accent);box-sizing:border-box}.pk-dot-wait{background:transparent;border:2px solid #9aa5ae;box-sizing:border-box}
 .stk-pkg{background:var(--accent-soft);color:var(--ink)}.stk-pkgbad{background:rgba(217,119,6,.15);border-color:rgba(217,119,6,.5);color:var(--ink)}.stk-pkgdone{background:var(--accent-soft);opacity:.65}
 .shop-msg{font-size:.88em;color:var(--muted);min-height:1.2em;margin:4px 0 2px}
@@ -637,7 +638,7 @@ let headerMode=null, photoSeq=0, photoShown=0;   // header photo: which mode, an
 const cache={weather:null,wx:{},news:{},sports:null,cal:null,snow:null,mon:null,cyc:null,week:null};
 // packages (see the packages section)
 const CARRIER={ups:'UPS',usps:'USPS',fedex:'FedEx'}, PKG_EVERY=30*60e3;
-let pkgAt=0, pkgBusy=false, pkgNote='';
+let pkgAt=0, pkgBusy=false, pkgNote='', pkgRename=null;   // pkgRename: id of the package whose name is being edited
 cache.pkgs={}; cache.pkgErr={};
 try{ cache.pkgs=JSON.parse(localStorage.getItem('startpage-pkgs')||'{}')||{}; }catch(e){}
 let addingCity=false;
@@ -1109,6 +1110,7 @@ function pkgStickers(){
 }
 function renderPkgs(){
   const box=$('#pkg-list'); if(!box) return;
+  if(pkgRename&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.pk-ren')) return;   // don't wipe a name being typed
   const ps=S.pkgs||[];
   $('#pkg-when').textContent=pkgAt?'checked '+new Date(pkgAt).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
   if(!ps.length){ box.innerHTML=`<div class="empty">${pkgNote?esc(pkgNote):'Nothing tracked. Paste a tracking number above; when one is out for delivery it shows on Home.'}</div>`; return; }
@@ -1118,7 +1120,7 @@ function renderPkgs(){
     const s=cache.pkgs[p.no], err=cache.pkgErr[p.no], st=s?s.state:'pending', c=pkgCarrier(p);
     const dot={out:'out',pickup:'out',problem:'bad',delivered:'done',transit:'go',info:'go'}[st]||'wait';
     const txt=err?`<span class="pk-bad">${esc(err)}</span>`:!s?'Checking…':`<span class="${['out','pickup'].includes(st)?'pk-out':st==='problem'?'pk-bad':''}">${esc(s.text)}</span>`+(s.where&&st!=='delivered'?'<span aria-hidden="true">·</span>'+esc(s.where):'');
-    return `<div class="shop-item pkg-item${st==='delivered'?' done':''}"><span class="dot pk-dot-${dot}"></span><a class="nm" href="${esc(pkgLink(p))}" target="_blank" rel="noopener" title="${esc((s&&s.detail?s.detail+' — ':'')+p.no)}">${esc(pkgName(p))}${c?`<span class="ctag">${CARRIER[c]||esc(c.toUpperCase())}</span>`:''}</a><span class="pr" style="font-weight:500;color:var(--muted);font-size:.86em">${esc(pkgWhen(s))}</span><span class="meta">${txt}</span><span class="ops"><button type="button" class="rm" data-pkg="rm" data-id="${p.id}" aria-label="Remove ${esc(pkgName(p))}">Remove</button></span></div>`;
+    return `<div class="shop-item pkg-item${st==='delivered'?' done':''}"><span class="dot pk-dot-${dot}"></span>${pkgRename===p.id?`<form class="nm pk-ren" data-id="${p.id}"><input value="${esc(p.label||'')}" placeholder="${esc(pkgName(p))}" maxlength="40" aria-label="Name for this package" autocomplete="off"><button class="btn sm pri" type="submit">Save</button></form>`:`<a class="nm" href="${esc(pkgLink(p))}" target="_blank" rel="noopener" title="${esc((s&&s.detail?s.detail+' — ':'')+p.no)}">${esc(pkgName(p))}${c?`<span class="ctag">${CARRIER[c]||esc(c.toUpperCase())}</span>`:''}</a>`}<span class="pr" style="font-weight:500;color:var(--muted);font-size:.86em">${esc(pkgWhen(s))}</span><span class="meta">${txt}</span><span class="ops"><button type="button" data-pkg="ren" data-id="${p.id}" aria-label="Rename ${esc(pkgName(p))}">Rename</button><button type="button" class="rm" data-pkg="rm" data-id="${p.id}" aria-label="Remove ${esc(pkgName(p))}">Remove</button></span></div>`;
   }).join('');
 }
 async function loadPkgs(opts={}){
@@ -1157,9 +1159,17 @@ $('#pkg-form').addEventListener('submit',e=>{
 });
 $('#pkg-list').addEventListener('click',e=>{
   const b=e.target.closest('button[data-pkg]'); if(!b) return;
+  if(b.dataset.pkg==='ren'){ pkgRename=pkgRename===b.dataset.id?null:b.dataset.id; renderPkgs(); const i=$('.pk-ren input'); if(i){ i.focus(); i.select(); } return; }
   if(!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent='Tap to remove'; setTimeout(()=>{ if(b.isConnected){ b.classList.remove('armed'); b.textContent='Remove'; } },4000); return; }
   S.pkgs=(S.pkgs||[]).filter(p=>p.id!==b.dataset.id); save(); renderPkgs(); softRender();
 });
+function savePkgName(f){
+  const p=(S.pkgs||[]).find(x=>x.id===f.dataset.id); pkgRename=null;
+  if(p){ const v=f.querySelector('input').value.trim().slice(0,40); if(v!==(p.label||'')){ p.label=v; save(); } }
+  renderPkgs(); softRender();
+}
+$('#pkg-list').addEventListener('submit',e=>{ const f=e.target.closest('.pk-ren'); if(!f) return; e.preventDefault(); savePkgName(f); });
+$('#pkg-list').addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.closest('.pk-ren')){ pkgRename=null; renderPkgs(); } });
 function renderMon(){
   const d=cache.mon, box=$('#mon-rows'), badge=$('#mon-badge');
   if(!box) return;

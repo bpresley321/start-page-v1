@@ -116,4 +116,5 @@ The second box in the This week row is **Top goal**: the first open goal on the 
 Paste a UPS, FedEx or USPS tracking number (optional label) on the Monitoring tab. Statuses come from Track123 (free up to 50 shipments/month) through `/api/price?pkgs=…` (signed-in only, folded into the price function to stay under Vercel's 12-function limit) and are cached in Redis for 2 hours (`startpage:pkg:<no>`; registration remembered in `startpage:pkgreg:<no>`).
 - Home shows a pill in the Shopping sticker row only when a package is **out for delivery**, **ready for pickup**, has a **problem** (orange), or was **delivered today** (faded). Several at once combine ("📦 2 out for delivery").
 - Delivered packages drop off the list the next day. Tap a package to open the carrier's tracking page.
+- **Rename** next to each package lets you change its name (Enter or Save to keep it, Esc to cancel; leave it blank to go back to the carrier + last digits).
 - Setup: create a Track123 account, copy the API key (Developers › API) into Vercel as `TRACK123_API_KEY`, redeploy. `/api/price?pkgs=<number>&debug=1` shows Track123's raw reply.
