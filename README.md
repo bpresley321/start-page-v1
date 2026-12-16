@@ -30,10 +30,6 @@ Every push to the main branch redeploys automatically.
 - The newest change wins. A device that has never synced adopts what is already saved, so connect the device with your best links first.
 - Without a passcode on a device, the page works as before, saving only in that browser.
 
-## Next steps
-- Google sign-in and calendar (needs a Google Cloud OAuth client, one-time setup).
-- Webcams shown inside the page (needs camera image addresses that allow embedding).
-
 ## Weather tabs
 The Weather card has one tab per city (up to 6). Tap a tab to switch, **+** to add a city (use `City, ST`), and in Edit mode tap **×** on a tab to remove it. The list syncs with everything else; each city's forecast is cached for 5 minutes.
 
@@ -80,7 +76,7 @@ Monitoring tab → Shopping: paste a product link (optionally a target price). `
 Settings → Header photo: **NASA picture of the day** (default) or **Mountains** (header.jpg). `/api/apod` returns the newest Astronomy Picture of the Day image from the past week (video days and NASA's "NASA Science" stand-in entries are skipped; if the API has none, it reads the classic apod.nasa.gov/apod/apYYMMDD.html pages), cached 2 hours; `?debug=1` shows what NASA sent; the title and credit link to NASA's page. Set `NASA_API_KEY` in Vercel (free at api.nasa.gov) to avoid the shared DEMO_KEY limits. If NASA can't be reached, the mountain photo stays.
 
 ## Function count
-Vercel's Hobby plan allows 12 serverless functions per deployment. Sign-in is one function (`api/auth.js`, with `vercel.json` rewriting `/api/auth/login|callback|me|logout` to it; the handlers live in `lib/handlers/`). Put new server code in an existing function or `lib/` where possible. Current count: 10.
+Vercel's Hobby plan allows 12 serverless functions per deployment. Sign-in is one function (`api/auth.js`, with `vercel.json` rewriting `/api/auth/login|callback|me|logout` to it; the handlers live in `lib/handlers/`). Put new server code in an existing function or `lib/` where possible. Current count: **11** (`apod`, `auth`, `calendar`, `data`, `monitor`, `news`, `price`, `rides`, `snow`, `sports`, `weather`). Folded-in extras: cycling → `/api/sports?cycling=1`, Unsplash → `/api/apod?source=unsplash`, packages → `/api/price?pkgs=`, Strava week totals → `/api/rides` (`strava-week`).
 
 ### Unsplash option
 Settings → Header photo → **Unsplash photo of the day**, with your own search words (default "mountains landscape"). One landscape photo per search per day, cropped by Unsplash to banner shape; the caption credits the photographer and Unsplash and links to the photo (their attribution rules), and the page reports the use to Unsplash as their guidelines ask. Needs `UNSPLASH_ACCESS_KEY` in Vercel (free: unsplash.com/developers → New Application → Access Key). Served by the same function as the NASA picture (`/api/apod?source=unsplash`), so it doesn't add a function.
@@ -118,3 +114,31 @@ Paste a UPS, FedEx or USPS tracking number (optional label) on the Monitoring ta
 - Delivered packages drop off the list the next day. Tap a package to open the carrier's tracking page.
 - **Rename** next to each package lets you change its name (Enter or Save to keep it, Esc to cancel; leave it blank to go back to the carrier + last digits).
 - Setup: create a Track123 account, copy the API key (Developers › API) into Vercel as `TRACK123_API_KEY`, redeploy. `/api/price?pkgs=<number>&debug=1` shows Track123's raw reply.
+
+## Working on this repo (notes for Claude chats)
+- **Always `git pull` first**, and only one chat changes the repo at a time. Run `npm test` before pushing; keep this README current.
+- **Two chats share the repo.** The Frenwind chat owns the Rides tab: `frenwind/`, `api/rides.js`, `lib/handlers/rides-*.js`, `lib/strava.js`, `lib/polyline.js`, `lib/redis.js` (it merges through PR branches). Main-page chats handle everything else; the read-only `strava-week` step in `rides-strava.js` was added from the main-page side.
+- **Stay at or under 12 functions** (see Function count).
+- **Layout:** fit as much as possible on one screen without scrolling; four columns on Home (weather/pills/snow/tasks/goals · news · links · this-week/calendar/cycling/sports). Ben mostly uses an iPad.
+- **When asked for ideas or a mockup first, don't build** until told to.
+- **Data sources:** use official APIs and feeds; never work around bot blocking or a site's terms (no proxies or disguised traffic). This ruled out REI, ProCyclingStats and RV Trader scraping.
+- **Saved data:** page state in Redis `startpage:state` (+ daily `startpage:backup:YYYY-MM-DD`), packages cache `startpage:pkg:*`/`startpage:pkgreg:*`, Frenwind keys `frenwind:*`. Local migration flags `m1`–`m8` in the saved state.
+
+### Vercel environment variables
+| Variable | Used for |
+|---|---|
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAILS` (or `ALLOWED_EMAIL`) | Google sign-in and calendar |
+| `SESSION_SECRET` | optional; signs the sign-in cookie (derived from the client secret if unset) |
+| `APP_URL` | optional; forces the site address used for sign-in redirects. **If set, update it when moving to a custom domain** (or remove it so the visited address is used). |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) | Upstash Redis: sync, backups, caches |
+| `SYNC_PASSCODE`, `HOME_PASSWORD` | older passcode sync / page lock |
+| `NASA_API_KEY`, `UNSPLASH_ACCESS_KEY` | header photo |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Rides tab and This week row |
+| `TRACK123_API_KEY` | Packages |
+
+### Ideas on hold
+- **Custom domain:** for.fun turned out to be registry-premium (~$2,500). Candidates: a `.app` (≈$14/yr renewal at Cloudflare) or `.fun` (≈$30/yr) such as type2, itsall, sidequests, mostly. Setup: add the domain in Vercel → Settings → Domains; DNS record at the registrar (on Cloudflare, set it to **DNS only**); add `https://<domain>/api/auth/callback` to the Google OAuth client; check `APP_URL`; Strava's callback domain (Frenwind chat).
+- **Raspberry Pi tunnel (revisit late December):** one Cloudflare Tunnel (needs a domain on Cloudflare) or Tailscale Funnel to a Pi running PiAware and go2rtc. Vercel fetches with a service token/secret and the page shows a planes card or pill and camera stills. Tapo cameras must be plug-in models (battery ones lack RTSP). Never expose RTSP directly.
+- **Morning brief:** a Claude scheduled task reading Gmail/Calendar, linked from the page (Gmail on the site itself is restricted by Google).
+- **RV listings (Winnebago Solis 59PX, Airstream Rangeline):** use RV Trader's own saved-search alerts; scraping is blocked.
+- **Goals:** top-goal box is live; Stripe/Gumroad auto-fill for income goals if a product starts selling.
